@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>PayloadContent</key>
+	<array>
+		<dict>
+			<key>AIModeSettings</key>
+			<integer>1</integer>
+			<key>CreateThemesSettings</key>
+			<integer>2</integer>
+			<key>GeminiSettings</key>
+			<integer>1</integer>
+			<key>GenAILocalFoundationalModelSettings</key>
+			<integer>1</integer>
+			<key>HelpMeWriteSettings</key>
+			<integer>2</integer>
+			<key>HistorySearchSettings</key>
+			<integer>2</integer>
+			<key>PayloadDisplayName</key>
+			<string>Google Chrome</string>
+			<key>PayloadIdentifier</key>
+			<string>spaces-for-chrome.no-ai.chrome</string>
+			<key>PayloadType</key>
+			<string>com.google.Chrome</string>
+			<key>PayloadUUID</key>
+			<string>5F85D438-9353-554B-96C8-22C262E24453</string>
+			<key>PayloadVersion</key>
+			<integer>1</integer>
+			<key>TabCompareSettings</key>
+			<integer>2</integer>
+		</dict>
+	</array>
+	<key>PayloadDescription</key>
+	<string>Turns off AI features in Google Chrome. Remove this profile to undo it.</string>
+	<key>PayloadDisplayName</key>
+	<string>Chrome: AI features off</string>
+	<key>PayloadIdentifier</key>
+	<string>spaces-for-chrome.no-ai</string>
+	<key>PayloadRemovalDisallowed</key>
+	<false/>
+	<key>PayloadType</key>
+	<string>Configuration</string>
+	<key>PayloadUUID</key>
+	<string>EF9DE2FF-5C74-55F1-BB78-2450734B1400</string>
+	<key>PayloadVersion</key>
+	<integer>1</integer>
+</dict>
+</plist>

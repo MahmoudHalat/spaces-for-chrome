@@ -1,0 +1,91 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { ready, startSites } from "./driver.js";
+const sites = await startSites();
+test.after(() => sites.stop());
+const undo = `(view.doc.querySelector("#toast button"))`;
+const tabs = [["Work", "cyan", ["alpha", "one", "two"]], ["Home", "blue", ["maps", "three"]], ["✅Compare", "orange", ["c1", ["hub", "deep"]]], ["⌛Logs", "yellow", ["c2"]], ["🔔Travel", "red", ["c3"]], ["Claude", "green", ["c4"]], ["Research", "purple", ["r1", "r2"]]];
+const texts = (sel) => `[...view.doc.querySelectorAll(${JSON.stringify(sel)})].map(e=>e.textContent)`;
+
+test("Claude's groups: order, closing only finished ones, keeping pinned pages, undo", async (t) => {
+  const { chrome, helper: h } = await ready(sites, { tabs }); t.after(() => chrome.stop());
+  await h.idle();
+  assert.deepEqual(await h.run(texts("#claude .row .t")), ["Travel", "Logs", "Claude", "Compare"]);
+  assert.deepEqual(await h.run(texts("#others .row .t")), ["Research"], "a group that isn't a space is still listed");
+  for (let i = 0; i < 4; i++) {
+    const before = await h.look();
+    await h.click("#close-claude"); await h.idle(500);
+    let s = await h.look();
+    assert.deepEqual([s.groups.includes("✅Compare"), s.groups.includes("⌛Logs"), s.groups.includes("🔔Travel"), s.groups.includes("Claude")], [false, true, true, true]);
+    assert.equal(s.tabs, before.tabs - 1);
+    assert.match(s.toast, /kept 1 pinned/);
+    assert.equal(await h.run(`chrome.tabs.query({windowId:app.windowId}).then(async ts=>(await chrome.tabGroups.get(ts.find(t=>t.url.includes("hub")).groupId)).title)`), "Work");
+    await h.click(undo); await h.idle(600);
+    s = await h.look();
+    assert.ok(s.groups.includes("✅Compare"));
+    assert.deepEqual([s.space, s.activeIn], [before.space, before.activeIn], "never lands in another space");
+    await h.run(`(async()=>{const ts=await chrome.tabs.query({windowId:app.windowId}),[g]=await chrome.tabGroups.query({title:"✅Compare"});await chrome.tabs.group({tabIds:ts.find(t=>t.url.includes("hub")).id,groupId:g.id})})()`); await h.idle(300);
+  }
+  await h.click(`(view.doc.querySelector("#claude .asks .go"))`); await h.idle(500);
+  assert.equal((await h.look()).activeIn, "🔔Travel");
+  assert.deepEqual(chrome.errors, []);
+});
+
+test("sleep: counts, skips what's in use, wakes on undo", async (t) => {
+  const { chrome, helper: h } = await ready(sites, { tabs }); t.after(() => chrome.stop());
+  await h.idle(600);
+  assert.equal(await h.run(`view.doc.getElementById("nap").textContent`), "8");
+  await h.click("#nap"); await h.idle(900);
+  const s = await h.look();
+  assert.equal(s.asleep, 8); assert.match(s.toast, /8 tabs asleep/);
+  assert.equal(await h.run(`(async()=>{for(const g of await chrome.tabGroups.query({}))if(/⌛|🔔|^Claude$/u.test(g.title)&&(await chrome.tabs.query({groupId:g.id})).some(t=>t.discarded))return "slept "+g.title;return "ok"})()`), "ok");
+  assert.equal(await h.run(`view.doc.getElementById("nap").textContent`), "");
+  await h.click(undo); await h.idle(1200);
+  assert.equal((await h.look()).asleep, 0);
+});
+
+test("search finds everything and goes there", async (t) => {
+  const { chrome, helper: h } = await ready(sites, { tabs }); t.after(() => chrome.stop());
+  const search = async (q) => { await h.click("#query"); await h.run(`view.doc.getElementById("query").value=""`); await h.type(q); await h.idle(150); return h.run(texts("#hits .row .t")); };
+  assert.deepEqual(await search("three"), ["three"]);
+  await h.key("Enter"); await h.idle(700);
+  let s = await h.look();
+  assert.deepEqual([s.space, s.activeIn, s.title], ["Home", "Home", "three"]);
+  assert.deepEqual((await search("r1")), ["r1"], "groups that aren't spaces too");
+  assert.deepEqual((await search("hub")).sort(), ["Hub", "deep"].sort(), "favourites, and Claude's tabs by address");
+  assert.deepEqual(await search("GAMMA"), ["Gamma"]);
+  await h.key("ArrowDown"); await h.key("Enter"); await h.idle(800);
+  s = await h.look();
+  assert.deepEqual([s.space, s.activeIn, s.url], ["Work", "Work", sites.url("gamma")], "a closed pin opens in its own space");
+  assert.deepEqual(await search("zzzz"), []);
+  assert.match(await h.run(`view.doc.getElementById("hits").textContent`), /Nothing/);
+  await h.key("Escape");
+  assert.equal(await h.run(`view.doc.getElementById("hits").hidden`), true);
+});
+
+test("a page title can't become code, and every button explains itself", async (t) => {
+  const { chrome, helper: h } = await ready(sites, { tabs: [["Work", "cyan", ["alpha", ["evil", encodeURIComponent('<img src=x onerror=alert(1)>')], "two"]]] }); t.after(() => chrome.stop());
+  const s = await h.look();
+  assert.ok(s.open.includes("<img src=x onerror=alert(1)>"));
+  assert.equal(await h.run(`view.doc.querySelectorAll("img:not([alt=''])").length`), 0);
+  assert.equal(await h.run(`[...view.doc.querySelectorAll("button")].filter(b=>!(b.title||b.dataset.tip||b.textContent.trim())).length`), 0);
+  const p = await h.at("#nap"); await h.mouse("mouseMoved", 100, 300); await h.mouse("mouseMoved", p.x, p.y); await h.wait?.(0);
+  await chrome.until("the label", () => h.run(`!view.doc.getElementById("tip").hidden&&/idle/.test(view.doc.getElementById("tip").textContent)`), 3000);
+  assert.equal(await h.run(`(()=>{const b=view.doc.getElementById("tip").getBoundingClientRect();return b.left>=0&&b.right<=innerWidth&&b.top>=0&&b.bottom<=innerHeight})()`), true);
+  await h.shot("tip");
+  await h.run(`app.closeTabs(app.browser.tabs.filter(t=>/two|evil/.test(t.url)))`); await h.idle(300);
+  assert.match((await h.look()).toast, /Closed 2 tabs/);
+  assert.deepEqual(chrome.errors, []);
+});
+
+test("25 tabs: the bar stays in reach, the current tab is in view, swiping stays smooth", async (t) => {
+  const many = [["Work", "cyan", Array.from({ length: 25 }, (_, i) => `site${i}`)], ["Home", "blue", ["maps"]]];
+  const { chrome, helper: h } = await ready(sites, { tabs: many }); t.after(() => chrome.stop());
+  for (const site of ["site24", "site3", "site15"]) {
+    await h.run(`chrome.tabs.query({}).then(ts=>chrome.tabs.update(ts.find(t=>t.url.includes("${site}.")).id,{active:true})).then(()=>1)`); await h.idle(900);
+    const v = await h.run(`(()=>{const p=view.doc.querySelector(".page"),a=p.getBoundingClientRect(),r=p.querySelector(".row.on").getBoundingClientRect(),b=p.querySelector(".bar").getBoundingClientRect();return {inView:r.top>=a.top+30&&r.bottom<=a.bottom-15,bar:b.top>=a.top-1&&b.bottom<=a.bottom}})()`);
+    assert.deepEqual(v, { inView: true, bar: true }, site);
+  }
+  await h.shot("many");
+  assert.equal(await h.run(`view.doc.querySelector(".bar h2").textContent`), "25 open");
+});

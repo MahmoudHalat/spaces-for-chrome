@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="light dark">
+<title>Spaces</title>
+<link rel="stylesheet" href="helper.css">
+</head>
+<body>
+<label id="find">
+  <input id="query" type="text" placeholder="Find a tab" aria-label="Find a tab in any space" autocomplete="off" spellcheck="false">
+  <button id="float" type="button"></button>
+</label>
+<div id="notices" aria-live="polite"></div>
+<div id="hits" hidden></div>
+<main id="home">
+  <div id="favs" role="group" aria-label="Favourites"></div>
+  <div id="pages"></div>
+</main>
+<div id="picked" role="toolbar" aria-label="Chosen rows" hidden></div>
+<div id="toast" role="status" hidden><span></span><button type="button">Undo</button></div>
+<section id="others" aria-label="Other groups"></section>
+<section id="claude" aria-label="Claude's groups"></section>
+<section id="sheet" role="dialog" aria-label="Panel" hidden></section>
+<footer id="foot">
+  <button id="nap" type="button"><span></span></button>
+  <nav id="spaces" aria-label="Spaces"></nav>
+  <button id="gear" type="button" title="Settings&#10;Theme, position, import and backup" aria-label="Settings" aria-expanded="false"></button>
+</footer>
+<div id="menu" role="menu" hidden></div>
+<div id="drop" hidden></div>
+<div id="tip" role="tooltip" hidden></div>
+<script type="module" src="helper.js"></script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "Spaces",
+  "version": "1.0.0",
+  "description": "Swipeable spaces, pinned links and folders for Chrome. Makes no network requests.",
+  "minimum_chrome_version": "141",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAyVNRZWkUDjFraNCFjhdoKhK6kohsGuUvJpPJqL/wHNSnCPpYUmyqWr1rH2WwtpT/m+RyHbmkRIknAlIqdL2Y7n05eGPlg+DhSnGpKljTGEoiji7eeldvmwpw8Nx5zuQXc7ooHdukzofEVp9vJVvsayb+AgSM9AsmdGk5pxyKWFBVRLl3GHsgCnurgPZAYg1WfWhQL4L31mYI8zAeoA1m0WxN1YORTkr6SRR2XdmuiNDa+z+drpq2COBE0lCKCPGTGhj3NFqgzJKITUFJZ89TzvBaR/SmHsRABf0wzbcAnYX5NEehrljVZgPi2BZYBfSNoee1N7d7hNyibI+UUgOzuQIDAQAB",
+  "permissions": ["tabs", "tabGroups", "storage", "favicon"],
+  "incognito": "not_allowed",
+  "background": { "service_worker": "background.js", "type": "module" },
+  "action": {
+    "default_title": "Open Spaces",
+    "default_icon": { "16": "img/icon16.png", "32": "img/icon32.png", "48": "img/icon48.png", "128": "img/icon128.png" }
+  },
+  "icons": { "16": "img/icon16.png", "32": "img/icon32.png", "48": "img/icon48.png", "128": "img/icon128.png" },
+  "commands": {
+    "next-space": { "suggested_key": { "default": "Alt+S" }, "description": "Next space" },
+    "previous-space": { "description": "Previous space" },
+    "find-tab": { "suggested_key": { "default": "Alt+F" }, "description": "Find a tab" },
+    "close-claude": { "suggested_key": { "default": "Alt+C" }, "description": "Close finished Claude groups" },
+    "sleep-idle": { "suggested_key": { "default": "Alt+Z" }, "description": "Put idle tabs to sleep" }
+  },
+  "content_security_policy": {
+    "extension_pages": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'"
+  }
+}

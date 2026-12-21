@@ -1,0 +1,349 @@
+// The panel that slides up over the list: settings, editing a space, import, backup, and small questions.
+import { addSpace, COLORS, editSpace } from "../lib/state.js";
+import { search } from "../lib/emoji.js";
+import { mergeArc, readArc } from "../lib/arc.js";
+import { fromBackup, toBackup } from "../lib/backup.js";
+import { countTabs } from "../lib/sessions.js";
+import { $, describe, el, iconButton, view, win } from "./dom.js";
+import { hideTip } from "./tips.js";
+
+export const HUES = { cyan: 215, blue: 265, purple: 300, pink: 350, red: 25, orange: 58, yellow: 95, green: 155 };
+
+let onClosed = null, opener = null, currentName = null;
+
+export const sheetIsOpen = () => !$("sheet").hidden;
+export const openSheetName = () => (sheetIsOpen() ? currentName : null);
+
+/** Shows a sheet. `closed` runs once when it goes away, whatever the reason. */
+function openSheet(app, name, title, content, closed = null) {
+  const again = sheetIsOpen() && currentName === name;
+  if (!again) {
+    onClosed?.();
+    if (!sheetIsOpen()) opener = describe(view.doc.activeElement);
+  }
+  onClosed = closed;
+  currentName = name;
+  hideTip();
+  const sheet = $("sheet"), top = el("header");
+  top.append(el("h1", "", title), iconButton("close", "Close", () => closeSheet(app)));
+  const scroll = again ? sheet.scrollTop : 0;
+  sheet.replaceChildren(top, ...content.filter(Boolean));
+  sheet.classList.toggle("still", again);
+  sheet.hidden = false;
+  sheet.scrollTop = scroll;
+  $("gear").setAttribute("aria-expanded", name === "settings");
+  app.widen(true);
+  if (!again) (sheet.querySelector("[data-first]") ?? sheet.querySelector("button, input"))?.focus({ preventScroll: true });
+}
+
+export function closeSheet(app) {
+  if (!sheetIsOpen()) return;
+  $("sheet").hidden = true;
+  $("sheet").replaceChildren();
+  $("gear").setAttribute("aria-expanded", "false");
+  app.widen(false);
+  const run = onClosed;
+  onClosed = currentName = null;
+  run?.();
+  if (!sheetIsOpen()) opener?.()?.focus({ preventScroll: true });
+}
+
+// ---- Parts
+
+function button(label, run, className = "wide") {
+  const b = el("button", className, label, { type: "button" });
+  b.addEventListener("click", run);
+  return b;
+}
+
+function choice(label, options, chosen, run) {
+  const line = el("div", "set"), group = el("div", "choice", null, { role: "group", "aria-label": label });
+  line.append(el("span", "", label), group);
+  for (const [value, text] of options) {
+    const b = button(text, () => {
+      for (const other of group.children) other.setAttribute("aria-pressed", other === b);
+      run(value);
+    }, "");
+    b.setAttribute("aria-pressed", value === chosen);
+    group.append(b);
+  }
+  return line;
+}
+
+function toggle(label, on, run, note = null) {
+  const line = el("label", "set"), box = el("input", "switch", null, { type: "checkbox", role: "switch" }), text = el("span", "", label);
+  box.checked = on;
+  box.addEventListener("change", () => run(box.checked));
+  if (note) text.append(el("small", "", note));
+  line.append(text, box);
+  return line;
+}
+
+function slider(label, value, preview, done) {
+  const line = el("label", "set"), input = el("input", "", null, { type: "range", min: "0", max: "2", step: "0.05" });
+  input.value = value;
+  input.addEventListener("input", () => preview(Number(input.value)));
+  input.addEventListener("change", done);
+  line.append(el("span", "", label), input);
+  return line;
+}
+
+function swatches(label, chosen, run) {
+  const group = el("div", "swatches", null, { role: "group", "aria-label": label });
+  for (const color of COLORS) {
+    const name = color[0].toUpperCase() + color.slice(1);
+    const b = el("button", "", null, { type: "button", title: name, "aria-label": name, "aria-pressed": color === chosen });
+    b.style.setProperty("--swatch", HUES[color]);
+    b.addEventListener("click", () => {
+      for (const other of group.children) other.setAttribute("aria-pressed", other === b);
+      run(color);
+    });
+    group.append(b);
+  }
+  return group;
+}
+
+/** The same key press mustn't also click whatever gets focus next. */
+function onEnter(event, run) {
+  if (event.key !== "Enter") return;
+  event.preventDefault();
+  run();
+}
+
+const problem = (message) => el("p", "problem", message, { role: "alert" });
+
+// ---- Settings
+
+export function settings(app) {
+  const o = app.options, set = (change) => app.setOptions(change), again = () => settings(app);
+  openSheet(app, "settings", "Settings", [
+    el("h2", "", "Theme"),
+    choice("Look", [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]], o.look, (look) => set({ look })),
+    el("div", "caption", `Colour of ${app.space.name}`),
+    swatches(`Colour of ${app.space.name}`, app.space.color, (color) => app.change((s) => editSpace(s, app.space.id, { color }))),
+    slider("Colour", o.tint, (tint) => app.preview({ tint }), () => app.saveOptions()),
+    slider("Texture", o.grain, (grain) => app.preview({ grain }), () => app.saveOptions()),
+    el("h2", "", "Position"),
+    choice("Place", [["float", "Floating"], ["dock", "Docked"]], app.windows.floating ? "float" : "dock", (place) => app.windows.setPlace(place)),
+    choice("Side", [["left", "Left"], ["right", "Right"]], o.side, (side) => { set({ side }); app.windows.lineUp(); }),
+    toggle("Follow Chrome", o.follow, (follow) => { set({ follow }); if (follow) app.windows.learn(); }),
+    toggle("Open when Chrome starts", o.openAtStart, (openAtStart) => set({ openAtStart })),
+    button("Line up with Chrome", () => app.windows.lineUp()),
+    el("h2", "", "Spaces and links"),
+    button("New space", () => spaceEditor(app, null, again)),
+    button("Import from Arc", () => importSheet(app)),
+    button("Back up to a file", () => backUp(app)),
+    button("Restore from a backup", () => restoreSheet(app)),
+    button("Load missing site icons", async () => {
+      const n = app.iconsMissing().length;
+      if (!n) return app.toast("Every site's icon is already here");
+      if (await confirmSheet(app, `Load icons for ${plural(n, "site")}?`, ICONS_NOTE, "Load icons")) app.loadIcons();
+    }),
+    button("Reopen earlier tabs", () => earlierSheet(app)),
+    button("Close Spaces", () => app.windows.closeHelper(), "wide quiet"),
+  ]);
+}
+
+// ---- A space
+
+export function spaceEditor(app, space, after = null) {
+  const draft = { name: space?.name ?? "", icon: space?.icon ?? "📁", color: space?.color ?? COLORS.find((c) => !app.state.spaces.some((s) => s.color === c)) ?? "blue" };
+  const icon = el("button", "icon-pick", draft.icon, { type: "button", "aria-label": "Change emoji", title: "Change emoji", "aria-expanded": "false" });
+  const name = el("input", "field", null, { type: "text", placeholder: "Name", "aria-label": "Name", maxlength: "60", "data-first": "", spellcheck: "false" });
+  name.value = draft.name;
+  const trouble = el("div"), picker = emojiPicker((emoji) => {
+    draft.icon = icon.textContent = emoji;
+    picker.hidden = true;
+    icon.setAttribute("aria-expanded", "false");
+    name.focus();
+  });
+  picker.hidden = true;
+  icon.addEventListener("click", () => {
+    picker.hidden = !picker.hidden;
+    icon.setAttribute("aria-expanded", !picker.hidden);
+    if (!picker.hidden) picker.querySelector("input").focus();
+  });
+
+  const save = async () => {
+    draft.name = name.value;
+    try {
+      const next = space ? editSpace(app.state, space.id, draft) : addSpace(app.state, draft);
+      closeSheet(app);
+      await app.replaceState(next, { go: space ? null : next.spaces.at(-1).id });
+      if (space) await app.browser.label(app.state.spaces.find((s) => s.id === space.id));
+      after?.();
+    } catch (error) {
+      trouble.replaceChildren(problem(error.message));
+      name.focus();
+    }
+  };
+  name.addEventListener("keydown", (e) => onEnter(e, save));
+
+  const line = el("div", "name-line"), actions = el("div", "actions");
+  line.append(icon, name);
+  actions.append(button("Cancel", () => { closeSheet(app); after?.(); }, "wide quiet"), button(space ? "Save" : "Add space", save, "wide main"));
+  openSheet(app, "space", space ? "Edit space" : "New space", [line, picker, el("div", "caption", "Colour"), swatches("Colour", draft.color, (color) => { draft.color = color; }), trouble, actions]);
+}
+
+function emojiPicker(onPick) {
+  const box = el("div", "emojis"), field = el("input", "field", null, { type: "text", placeholder: "Search, or type any emoji", "aria-label": "Search emojis", spellcheck: "false" });
+  const grid = el("div", "grid", null, { role: "listbox", "aria-label": "Emojis" });
+  const fill = () => {
+    const found = search(field.value);
+    grid.replaceChildren(...found.map((emoji) => {
+      const b = el("button", "", emoji, { type: "button", role: "option", tabindex: "-1" });
+      b.addEventListener("click", () => onPick(emoji));
+      return b;
+    }));
+    if (!found.length) grid.append(el("div", "none", "No match. Press fn+E to pick any Mac emoji."));
+  };
+  field.addEventListener("input", fill);
+  field.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); grid.querySelector("button")?.click(); }
+    if (e.key === "ArrowDown") { e.preventDefault(); grid.querySelector("button")?.focus(); }
+  });
+  grid.addEventListener("keydown", (e) => {
+    const all = [...grid.querySelectorAll("button")], at = all.indexOf(view.doc.activeElement);
+    const across = Math.max(1, Math.floor(grid.clientWidth / 30)), step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: across, ArrowUp: -across }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    (all[at + step] ?? (step < 0 ? field : all[at]))?.focus();
+  });
+  box.append(field, grid);
+  fill();
+  return box;
+}
+
+// ---- Small questions
+
+/** @returns {Promise<string>} what was typed, or "" if cancelled */
+export function askText(app, title, value, placeholder = "Name") {
+  return new Promise((answer) => {
+    let result = "";
+    const field = el("input", "field", null, { type: "text", placeholder, "aria-label": title, maxlength: "60", "data-first": "" });
+    field.value = value;
+    const done = () => { result = field.value.trim(); closeSheet(app); };
+    field.addEventListener("keydown", (e) => onEnter(e, done));
+    const actions = el("div", "actions");
+    actions.append(button("Cancel", () => closeSheet(app), "wide quiet"), button("Save", done, "wide main"));
+    openSheet(app, "ask", title, [field, actions], () => answer(result));
+    field.select();
+  });
+}
+
+/** @returns {Promise<boolean>} */
+export function confirmSheet(app, title, text, action) {
+  return new Promise((answer) => {
+    let result = false;
+    const actions = el("div", "actions"), no = button("Cancel", () => closeSheet(app), "wide quiet");
+    no.dataset.first = "";
+    actions.append(no, button(action, () => { result = true; closeSheet(app); }, "wide danger"));
+    openSheet(app, "confirm", title, [el("p", "", text), actions], () => answer(result));
+  });
+}
+
+// ---- Import, back up, restore
+
+function filePicker(label, run, first = true) {
+  const line = el("label", "wide main file", label), input = el("input", "", null, { type: "file", accept: ".json,application/json" });
+  if (first) input.dataset.first = "";
+  input.addEventListener("change", async () => { if (input.files[0]) run(await input.files[0].text()); });
+  line.append(input);
+  return line;
+}
+
+const ICONS_NOTE = "Opens each site once in a minimised window, so Chrome saves its icon. Spaces itself downloads nothing. The sites see a visit, and it appears in your history.";
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const ARC_FOLDER = "~/Library/Application Support/Arc";
+
+export function importSheet(app, trouble = null) {
+  const steps = el("ol");
+  steps.append(el("li", "", "Copy this folder's address:"), el("li", "", "Click “Choose Arc's file”, press ⌘⇧G, and paste it."), el("li", "", "Open StorableSidebar.json."));
+  const path = button(ARC_FOLDER, async () => {
+    try {
+      await win().navigator.clipboard.writeText(ARC_FOLDER);
+      path.textContent = "Copied";
+    } catch {
+      win().getSelection().selectAllChildren(path);
+    }
+    setTimeout(() => { path.textContent = ARC_FOLDER; }, 1500);
+  }, "path");
+  steps.children[0].append(path);
+  openSheet(app, "import", "Import from Arc", [
+    el("p", "", "Brings over your spaces, pinned links, folders and favourites. Nothing is saved until you say so."), steps,
+    trouble && problem(trouble),
+    filePicker("Choose Arc's file", (text) => {
+      try {
+        previewImport(app, readArc(text));
+      } catch (error) {
+        importSheet(app, error.message);
+      }
+    }),
+  ]);
+}
+
+function previewImport(app, arc) {
+  const chosen = { spaces: new Set(arc.spaces.map((s) => s.id)), open: new Set(), favourites: true, icons: false };
+  const pick = (set, id) => (on) => (on ? set.add(id) : set.delete(id));
+  const links = (nodes) => nodes.reduce((n, x) => n + (x.type === "folder" ? links(x.children) : 1), 0);
+  const lines = arc.spaces.flatMap((s) => {
+    const open = arc.openTabs[s.id].length;
+    return [
+      toggle(`${s.icon} ${s.name}`, true, pick(chosen.spaces, s.id), plural(links(s.pins), "pinned link")),
+      open ? Object.assign(toggle(`Also its ${plural(open, "open tab")}`, false, pick(chosen.open, s.id), "Saved in a folder, not opened"), { className: "set sub" }) : null,
+    ];
+  });
+  const skipped = el("details");
+  skipped.append(el("summary", "", `${plural(arc.skipped.length, "link")} can't come over`), ...arc.skipped.map((s) => el("p", "", `${s.title}: ${s.reason.toLowerCase()}`)));
+  openSheet(app, "import-preview", "What was found", [
+    el("p", "", `${plural(arc.total, "link")} in ${plural(arc.spaces.length, "space")}, with ${plural(arc.counts.folders, "folder")}.`),
+    ...lines,
+    arc.favourites.length ? toggle("Favourites", true, (on) => { chosen.favourites = on; }, plural(arc.favourites.length, "link")) : null,
+    arc.skipped.length ? skipped : null,
+    toggle("Load site icons", false, (on) => { chosen.icons = on; }, ICONS_NOTE),
+    button("Import", async () => {
+      const before = app.state, next = mergeArc(app.state, arc, chosen);
+      closeSheet(app);
+      await app.finishImport(next);
+      app.toast("Imported from Arc", () => app.replaceState(before, { go: before.currentId }), { whole: true });
+      if (chosen.icons) app.loadIcons();
+    }, "wide main"),
+  ]);
+}
+
+export function backUp(app) {
+  const now = Date.now(), state = { ...app.state, lastBackupAt: now };
+  const link = el("a", "", null, { download: `spaces-backup-${new Date(now).toISOString().slice(0, 10)}.json` });
+  link.href = URL.createObjectURL(new Blob([toBackup(state, app.options)], { type: "application/json" }));
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+  app.replaceState(state);
+  app.toast("Backed up to your Downloads folder");
+}
+
+/** The last few sessions, in case an offer was missed or dismissed. */
+export async function earlierSheet(app) {
+  const { sessions = [] } = await chrome.storage.local.get("sessions"), { sessionId } = await chrome.storage.session.get("sessionId");
+  const when = new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  const old = sessions.filter((s) => s.id !== sessionId);
+  openSheet(app, "earlier", "Reopen earlier tabs", old.length
+    ? [el("p", "", "Opens every tab that was open then, asleep until you click it."), ...old.map((s) => button(`${when.format(s.at)}: ${plural(countTabs(s.groups), "tab")}`, () => { closeSheet(app); app.reopenTabs(s.groups); }))]
+    : [el("p", "", "Nothing yet. Tabs are remembered each time Chrome quits or crashes.")]);
+}
+
+export function restoreSheet(app, trouble = null) {
+  openSheet(app, "restore", "Restore from a backup", [
+    el("p", "", "Replaces your spaces and pinned links with the ones in the file. Open tabs stay open. You can undo this right after."),
+    trouble && problem(trouble),
+    filePicker("Choose a backup", async (text) => {
+      const file = fromBackup(text);
+      if (!file.ok) return restoreSheet(app, file.error);
+      const before = app.state, options = app.options;
+      closeSheet(app);
+      app.setOptions({ look: file.options.look, tint: file.options.tint, grain: file.options.grain });
+      await app.replaceState(file.state, { go: file.state.currentId });
+      app.toast("Backup restored", () => { app.setOptions(options); return app.replaceState(before, { go: before.currentId }); }, { whole: true });
+    }),
+  ]);
+}
+

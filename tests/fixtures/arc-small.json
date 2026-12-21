@@ -1,0 +1,274 @@
+{
+ "version": 1,
+ "sidebar": {
+  "containers": [
+   {
+    "global": {}
+   },
+   {
+    "spaces": [
+     "s-w",
+     {
+      "id": "s-w",
+      "title": "Work",
+      "containerIDs": [
+       "pinned",
+       "w-pin",
+       "unpinned",
+       "w-open"
+      ],
+      "customInfo": {
+       "iconType": {
+        "emoji_v2": "👨‍🚀"
+       }
+      },
+      "profile": {
+       "default": true
+      }
+     },
+     "s-h",
+     {
+      "id": "s-h",
+      "title": "Home",
+      "containerIDs": [
+       "pinned",
+       "h-pin",
+       "unpinned",
+       "h-open"
+      ],
+      "customInfo": {},
+      "profile": {
+       "default": true
+      }
+     }
+    ],
+    "topAppsContainerIDs": [
+     {
+      "default": true
+     },
+     "fav-1",
+     {
+      "custom": {}
+     },
+     "fav-2"
+    ],
+    "items": [
+     "w-pin",
+     {
+      "id": "w-pin",
+      "parentID": null,
+      "title": null,
+      "childrenIds": [
+       "t-a",
+       "f-clients"
+      ],
+      "data": {
+       "itemContainer": {}
+      }
+     },
+     "w-open",
+     {
+      "id": "w-open",
+      "parentID": null,
+      "title": null,
+      "childrenIds": [
+       "t-loose"
+      ],
+      "data": {
+       "itemContainer": {}
+      }
+     },
+     "h-pin",
+     {
+      "id": "h-pin",
+      "parentID": null,
+      "title": null,
+      "childrenIds": [
+       "t-file"
+      ],
+      "data": {
+       "itemContainer": {}
+      }
+     },
+     "h-open",
+     {
+      "id": "h-open",
+      "parentID": null,
+      "title": null,
+      "childrenIds": [],
+      "data": {
+       "itemContainer": {}
+      }
+     },
+     "fav-1",
+     {
+      "id": "fav-1",
+      "parentID": null,
+      "title": null,
+      "childrenIds": [
+       "t-mail"
+      ],
+      "data": {
+       "itemContainer": {}
+      }
+     },
+     "fav-2",
+     {
+      "id": "fav-2",
+      "parentID": null,
+      "title": null,
+      "childrenIds": [
+       "t-mail2",
+       "t-chat"
+      ],
+      "data": {
+       "itemContainer": {}
+      }
+     },
+     "t-a",
+     {
+      "id": "t-a",
+      "parentID": "w-pin",
+      "childrenIds": [],
+      "title": "Renamed",
+      "data": {
+       "tab": {
+        "savedURL": "https://alpha.example/",
+        "savedTitle": "Alpha"
+       }
+      }
+     },
+     "f-clients",
+     {
+      "id": "f-clients",
+      "parentID": "w-pin",
+      "title": "Clients",
+      "childrenIds": [
+       "f-inner",
+       "t-b"
+      ],
+      "data": {
+       "list": {}
+      }
+     },
+     "f-inner",
+     {
+      "id": "f-inner",
+      "parentID": "f-clients",
+      "title": "Inner",
+      "childrenIds": [
+       "t-deep"
+      ],
+      "data": {
+       "list": {}
+      }
+     },
+     "t-deep",
+     {
+      "id": "t-deep",
+      "parentID": "f-inner",
+      "childrenIds": [],
+      "title": null,
+      "data": {
+       "tab": {
+        "savedURL": "https://deep.example/",
+        "savedTitle": "Deep"
+       }
+      }
+     },
+     "t-b",
+     {
+      "id": "t-b",
+      "parentID": "f-clients",
+      "childrenIds": [],
+      "title": null,
+      "data": {
+       "tab": {
+        "savedURL": "https://beta.example/",
+        "savedTitle": "Beta"
+       }
+      }
+     },
+     "t-loose",
+     {
+      "id": "t-loose",
+      "parentID": "w-open",
+      "childrenIds": [],
+      "title": null,
+      "data": {
+       "tab": {
+        "savedURL": "https://loose.example/",
+        "savedTitle": "Loose"
+       }
+      }
+     },
+     "t-file",
+     {
+      "id": "t-file",
+      "parentID": "h-pin",
+      "childrenIds": [],
+      "title": null,
+      "data": {
+       "tab": {
+        "savedURL": "file:///Users/x/a.pdf",
+        "savedTitle": "A file"
+       }
+      }
+     },
+     "t-mail",
+     {
+      "id": "t-mail",
+      "parentID": "fav-1",
+      "childrenIds": [],
+      "title": null,
+      "data": {
+       "tab": {
+        "savedURL": "https://mail.example/",
+        "savedTitle": "Mail"
+       }
+      }
+     },
+     "t-mail2",
+     {
+      "id": "t-mail2",
+      "parentID": "fav-2",
+      "childrenIds": [],
+      "title": null,
+      "data": {
+       "tab": {
+        "savedURL": "https://mail.example/#inbox",
+        "savedTitle": "Mail again"
+       }
+      }
+     },
+     "t-chat",
+     {
+      "id": "t-chat",
+      "parentID": "fav-2",
+      "childrenIds": [],
+      "title": null,
+      "data": {
+       "tab": {
+        "savedURL": "https://chat.example/",
+        "savedTitle": "Chat"
+       }
+      }
+     },
+     "t-orphan",
+     {
+      "id": "t-orphan",
+      "parentID": "nowhere",
+      "childrenIds": [],
+      "title": null,
+      "data": {
+       "tab": {
+        "savedURL": "https://orphan.example/",
+        "savedTitle": "Orphan"
+       }
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -1,0 +1,54 @@
+# Spaces
+
+A tab helper for Chrome on the Mac, for people who miss Arc. It floats over Chrome's own vertical tab list, or sits beside the window.
+
+- **Spaces** you swipe between. One swipe moves one space. Each space is an ordinary Chrome tab group.
+- **Pinned links and folders** that stay when the tab closes, Chrome quits or Chrome crashes. Favourites show in every space.
+- **Claude's tab groups** in one place: the ones that need you first, and one click to close the finished ones.
+- **Sleep** for every idle tab with one click.
+- **Import from Arc**, and backups to a file.
+
+## Is it safe?
+
+It can see tab titles and addresses, it makes no network requests of its own, and every line is there to read.
+
+| Permission | Why |
+|---|---|
+| `tabs` | See, open, close and move tabs |
+| `tabGroups` | Each space is a tab group |
+| `storage` | Keep your spaces on this Mac |
+| `favicon` | Show site icons that Chrome already has |
+
+It can't read or change what's on a page, and it has no analytics. Like any tab manager, it can open web addresses in tabs. It does that only for links you click, reopen or undo, and, if you choose to load site icons, for each site once in a minimised window. There are no packages and no build step: the files in [`extension/`](extension) are exactly what runs. `npm test` checks these rules on every file.
+
+## Install
+
+1. Click **Code → Download ZIP** above, unzip it, and keep the folder somewhere it won't be moved or deleted.
+2. In Chrome, open `chrome://extensions` and turn on **Developer mode** (top right).
+3. Click **Load unpacked** and choose the `extension` folder.
+4. Click the Spaces icon in the toolbar. Pin it there if it's hidden behind the puzzle piece.
+
+Installed this way, nobody can push an update to you. To update, replace the folder's contents and click the reload arrow on `chrome://extensions`.
+
+The [guide](docs/guide.md) covers setting Chrome up around it, shortcuts, importing from Arc, and known limits.
+
+## For developers
+
+```
+npm test             # the logic and the security rules, no browser needed
+npm run test:chrome  # drives real Chrome, invisibly, with temporary profiles
+```
+
+Set `CHROME_PATH` to test another Chrome, such as Beta, and `HEADFUL=1` to watch. Needs Node 22 or later and Chrome 141 or later. There is nothing to install.
+
+| Where | What |
+|---|---|
+| `extension/lib/` | Logic. `browser.js` is the only file that opens, closes or moves tabs |
+| `extension/ui/` | The interface |
+| `extension/background.js` | Places the docked window and records open tabs |
+
+Three things rely on behaviour that nobody promises to keep. Each is in one file, and the rest works without it: following Chrome while floating (`ui/windows.js`), Claude's marks in group names (`lib/claude.js`), and Arc's file format (`lib/arc.js`).
+
+[MIT licence](LICENSE). See [SECURITY.md](SECURITY.md) to report a problem and [CONTRIBUTING.md](CONTRIBUTING.md) to help.
+
+Not connected to The Browser Company, Google or Anthropic. Arc is a trademark of The Browser Company.

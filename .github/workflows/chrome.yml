@@ -1,0 +1,25 @@
+# Runs once the project is on GitHub: on every push, and weekly against Chrome and Chrome Beta.
+name: Checks
+on:
+  push:
+  schedule:
+    - cron: "0 9 * * 1"
+permissions:
+  contents: read
+jobs:
+  chrome:
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: [stable, beta]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Install Chrome
+        run: brew install --cask ${{ matrix.channel == 'beta' && 'google-chrome@beta' || 'google-chrome' }} || true
+      - run: npm test
+      - run: npm run test:chrome
+        env:
+          CHROME_PATH: ${{ matrix.channel == 'beta' && '/Applications/Google Chrome Beta.app/Contents/MacOS/Google Chrome Beta' || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' }}
