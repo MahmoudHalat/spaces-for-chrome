@@ -1,76 +1,69 @@
-"""Puts the raw window captures from screenshots.mjs on a soft background, with shadows. Needs Pillow."""
-import glob, json, os, sys
+"""Sets the raw window captures from screenshots.mjs on plain colour, with soft shadows. Needs Pillow.
+python3 tools/compose.py <folder printed by screenshots.mjs> docs/images"""
+import json, os, sys
 from PIL import Image, ImageDraw, ImageFilter
 
 raw, out = sys.argv[1], sys.argv[2]
-os.makedirs(out, exist_ok=True)
-
-
-def backdrop(size, hues=((70, 110, 210), (40, 170, 160), (140, 95, 230))):
-    """A dark base with large, very soft patches of colour, like a desktop wallpaper."""
-    w, h = size
-    bg = Image.new("RGB", size, (22, 28, 38))
-    glow = Image.new("RGB", size, (0, 0, 0))
-    d = ImageDraw.Draw(glow)
-    for (cx, cy, r), colour in zip(((0.15, 0.2, 0.55), (0.85, 0.3, 0.5), (0.55, 1.0, 0.6)), hues):
-        d.ellipse([w * cx - w * r, h * cy - w * r * 0.7, w * cx + w * r, h * cy + w * r * 0.7], fill=colour)
-    glow = glow.filter(ImageFilter.GaussianBlur(w * 0.12))
-    return Image.blend(bg, glow, 0.45).convert("RGBA")
-
-
-def shadow(layer, at, canvas, blur=40, drop=24, strength=150):
-    alpha = layer.split()[-1].point(lambda a: strength if a > 0 else 0)
-    pad = blur * 3
-    big = Image.new("RGBA", (layer.width + pad * 2, layer.height + pad * 2), (0, 0, 0, 0))
-    shade = Image.new("RGBA", layer.size, (0, 0, 0, 0))
-    shade.putalpha(alpha)
-    big.paste(shade, (pad, pad))
-    canvas.alpha_composite(big.filter(ImageFilter.GaussianBlur(blur)), (at[0] - pad, at[1] - pad + drop))
-
-
-def save(img, name, width):
-    img = img.convert("RGB")
-    if img.width > width:
-        img = img.resize((width, round(img.height * width / img.width)), Image.LANCZOS)
-    img.save(os.path.join(out, name), optimize=True)
-    print(name, img.size)
+PAPER = "#e9e5dc"
+# Each space stands on its own colour: the one Chrome gives its tab group.
+BLOCKS = {"space": "#c9a4f4", "work": "#a8bdf9", "trip": "#f4b483", "home": "#9fdc97"}
 
 
 def windows(name):
-    wins = json.load(open(os.path.join(raw, f"{name}.json")))
-    for w in wins:
-        w["img"] = Image.open(os.path.join(raw, f"{name}-{w['id']}.png")).convert("RGBA")
-    return wins
+    """The sidebar and Chrome's window, as they were on screen at that moment."""
+    wins = sorted(json.load(open(os.path.join(raw, f"{name}.json"))), key=lambda w: w["w"])
+    return [Image.open(os.path.join(raw, f"{name}-{w['id']}.png")).convert("RGBA") for w in wins]
 
 
-def scene(name, margin=80):
-    """Every window of one moment, where they were on screen, the biggest (Chrome) first."""
-    wins = sorted(windows(name), key=lambda w: (w["layer"], -w["w"] * w["h"]))
-    scale = wins[0]["img"].width / wins[0]["w"]
-    left, top = min(w["x"] for w in wins), min(w["y"] for w in wins)
-    right, bottom = max(w["x"] + w["w"] for w in wins), max(w["y"] + w["h"] for w in wins)
-    m = round(margin * scale)
-    canvas = backdrop((round((right - left) * scale) + m * 2, round((bottom - top) * scale) + m * 2))
-    for w in wins:
-        at = (m + round((w["x"] - left) * scale), m + round((w["y"] - top) * scale))
-        shadow(w["img"], at, canvas, *((24, 10, 170) if w["w"] < 400 else (40, 24, 150)))
-        canvas.alpha_composite(w["img"], at)
-    return canvas
+def put(canvas, layer, at):
+    """Three warm shadows: one tight for the edge, two wide for the height."""
+    alpha = layer.getchannel("A")
+    for blur, drop, strength in ((6, 3, .22), (34, 26, .26), (90, 70, .24)):
+        pad = blur * 3
+        shape = Image.new("L", (layer.width + pad * 2, layer.height + pad * 2))
+        shape.paste(alpha, (pad, pad))
+        shape = shape.filter(ImageFilter.GaussianBlur(blur)).point(lambda v: round(v * strength))
+        shade = Image.new("RGBA", shape.size, (38, 24, 16, 0))
+        shade.putalpha(shape)
+        x, y = at[0] - pad, at[1] - pad + drop
+        canvas.alpha_composite(shade, (max(0, x), max(0, y)), (max(0, -x), max(0, -y)))
+    canvas.alpha_composite(layer, at)
 
 
-def helper_only(name):
-    return min(windows(name), key=lambda w: w["w"])["img"]
+def save(canvas, name, width):
+    img = canvas.convert("RGB")
+    img = img.resize((width, round(img.height * width / img.width)), Image.LANCZOS)
+    img.save(os.path.join(out, name), optimize=True)
+    print(name, img.size, f"{os.path.getsize(os.path.join(out, name)) // 1024} KB")
 
 
-save(scene("docked"), "docked.png", 2000)
+def in_front(window):
+    """The capture leaves your own windows in front, so Chrome's three buttons come out grey. Gives them their colours."""
+    dots = Image.new("RGBA", (window.width * 4, 92 * 4))
+    draw = ImageDraw.Draw(dots)
+    for x, colour in ((40, "#ec6a5e"), (86, "#f4bf4f"), (132, "#61c554")):
+        draw.ellipse([(x - 14) * 4, (46 - 14) * 4, (x + 14) * 4, (46 + 14) * 4], fill=colour)
+    window.alpha_composite(dots.resize((window.width, 92), Image.LANCZOS))
+    return window
 
-panels = [helper_only(n) for n in ("chosen", "import", "settings")]
-scale = 2
-gap, margin = 56 * scale, 70 * scale
-canvas = backdrop((sum(p.width for p in panels) + gap * (len(panels) - 1) + margin * 2, max(p.height for p in panels) + margin * 2))
-x = margin
-for p in panels:
-    shadow(p, (x, margin), canvas, blur=24, drop=10, strength=170)
-    canvas.alpha_composite(p, (x, margin))
-    x += p.width + gap
-save(canvas, "panels.png", 1700)
+
+# Spaces beside Chrome.
+sidebar, chrome = windows("space")
+chrome = in_front(chrome)
+both = Image.new("RGBA", (sidebar.width + chrome.width, chrome.height))
+both.paste(sidebar, (0, 0))
+both.paste(chrome, (sidebar.width, 0))
+margin = 150
+canvas = Image.new("RGBA", (both.width + margin * 2, both.height + margin * 2), PAPER)
+put(canvas, both, (margin, margin))
+save(canvas, "docked.png", 2000)
+
+# Four spaces, each on its own colour.
+side, top = 92, 130
+block = sidebar.width + side * 2
+canvas = Image.new("RGBA", (block * len(BLOCKS), sidebar.height + top * 2))
+for i, (name, colour) in enumerate(BLOCKS.items()):
+    tile = Image.new("RGBA", (block, canvas.height), colour)
+    put(tile, windows(name)[0], (side, top))
+    canvas.paste(tile, (block * i, 0))
+save(canvas, "spaces.png", 2000)

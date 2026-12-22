@@ -6,6 +6,8 @@
 
 **To choose which side Spaces sits on:** Settings → **Left side** or **Right side**. You can also drag it or change its size, and it stays there beside Chrome.
 
+**To make the top bar blend in:** macOS tints it with your wallpaper. If it stands out from the sidebar in the dark look, open Settings → More → **Match the top bar**, then click an empty part of the bar.
+
 **To hide the row of saved group names:** right-click the bookmarks bar and untick the option for tab groups.
 
 ## Everyday use

@@ -162,3 +162,16 @@ test("first run asks before moving open tabs; the backup reminder comes after 30
   await h.run(`app.replaceState({...app.state,createdAt:Date.now()-31*24*3600*1000})`); await h.idle(300);
   assert.match(await h.run(`document.getElementById("notices").textContent`), /30 days/);
 });
+
+test("Match the top bar: a click on the bar sets the sidebar's first colour, and Esc changes nothing", async (t) => {
+  const { chrome, helper: h } = await ready(sites, { tabs: [["Work", "cyan", ["alpha"]]], dark: true }); t.after(() => chrome.stop());
+  const top = () => h.run(`getComputedStyle(document.body).backgroundImage.match(/rgb\\([^)]*\\)/)[0]`);
+  const choose = async (open) => { await h.run(`window.EyeDropper=class{open(){return ${open}}},1`); await h.click(inSheet("Match the top bar")); await h.idle(300); };
+  const before = await top();
+  await h.click("#gear"); await h.idle(300);
+  await choose(`Promise.reject(new DOMException("","AbortError"))`);
+  assert.equal(await top(), before);
+  await choose(`Promise.resolve({sRGBHex:"#40302a"})`);
+  assert.equal(await top(), "rgb(64, 48, 42)");
+  assert.equal(await h.run(`chrome.storage.local.get("options").then(o=>o.options.bar)`), "#40302a");
+});

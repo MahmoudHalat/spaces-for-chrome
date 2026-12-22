@@ -128,6 +128,15 @@ function list(items) {
   return box;
 }
 
+/** macOS tints the window's bar with the wallpaper. You click the bar once, and the sidebar starts in the same colour. */
+async function matchBar(app) {
+  app.toast("Click the empty part of the bar at the top of Spaces");
+  const picked = await new EyeDropper().open().catch(() => null);   // Esc: nothing changes
+  if (!picked) return;
+  app.setOptions({ bar: picked.sRGBHex });
+  app.toast("The top bar matches now");
+}
+
 let moreOpen = false;   // "More" stays as it was left while the helper is open
 
 export function settings(app) {
@@ -144,6 +153,7 @@ export function settings(app) {
     toggle("Bring back tabs", o.bringBack, (bringBack) => set({ bringBack }), "Reopens your last tabs when Chrome starts"),
     list([
       ["Line up with Chrome", () => app.lineUp()],
+      ["Match the top bar", () => matchBar(app)],
       ["Back up to a file", () => backUp(app)],
       ["Restore from a backup", () => restoreSheet(app)],
       ["Load missing site icons", async () => {

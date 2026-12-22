@@ -11,9 +11,9 @@ A tab helper for Chrome on the Mac, for people who miss Arc. It sits beside Chro
 
 ![Spaces beside a Chrome window: favourites, pinned links and folders, open tabs, Claude's groups, and a row of spaces to swipe between](docs/images/docked.png)
 
-![Three panels: several pins chosen at once, importing from Arc, and settings](docs/images/panels.png)
+![The same sidebar in four spaces, Stargazing, Work, Morocco trip and Home, each in its own colour](docs/images/spaces.png)
 
-*Choose several rows at once, bring everything over from Arc, and set it up your way. The spaces in these pictures are made up; the sites are real public pages.*
+*Every space has its own colour. The spaces in these pictures are made up; the sites are real public pages. The nebula is the Cosmic Cliffs, by NASA, ESA, CSA and STScI ([CC BY 4.0](https://esawebb.org/copyright/)).*
 
 ## Coming from Arc?
 

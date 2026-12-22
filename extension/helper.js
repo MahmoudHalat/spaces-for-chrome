@@ -570,11 +570,12 @@ function rememberIcons() {
 const saveIconPages = () => chrome.storage.local.set({ iconPages: Object.fromEntries(app.iconPages) }).catch(() => {});
 
 function drawTheme() {
-  const { look, tint, grain } = app.options;
+  const { look, tint, grain, bar } = app.options;
   const { style } = document.documentElement;
   style.colorScheme = look === "auto" ? "light dark" : look;
   style.setProperty("--tint", tint);
   style.setProperty("--grain", grain);
+  style.setProperty("--bar", bar);
   document.body.classList.toggle("blend", look !== "light");
 }
 

@@ -59,11 +59,11 @@ body::before {
   mask-image: linear-gradient(transparent, #000 120px);
   pointer-events: none;
 }
-/* The window's title bar is drawn by macOS and can't be changed. So in dark
-   mode the page starts in the colour of its lower edge and fades into the space's colour, hiding the seam. */
+/* The window's title bar is drawn by macOS, which tints it with the wallpaper, and a page can neither change nor read it.
+   So in dark mode the page starts in that colour (--bar, an option) and fades into the space's, hiding the seam. */
 @media (prefers-color-scheme: dark) {
   body.blend {
-    --top: #232323;
+    --top: var(--bar, #23292d);
     --next: var(--high);
     --reach: 190;
     background: linear-gradient(var(--top) 10px, var(--high) 190px, var(--base) 500px);
@@ -110,6 +110,8 @@ body.dragging #favs.empty { display: grid; height: 38px; border-radius: 9px; bac
 .ic { display: grid; flex: none; place-items: center; width: 16px; height: 16px; }
 .ic img { display: block; width: 16px; height: 16px; border-radius: 3.5px; filter: drop-shadow(0 0 .4px light-dark(oklch(0 0 0 / .6), transparent)); }
 #favs .ic, #favs img { width: 18px; height: 18px; }
+/* The chosen row is light even in dark mode, where a site may send a white icon. A dark edge keeps it visible. */
+.on .ic img { filter: drop-shadow(0 0 .4px oklch(0 0 0 / .6)); }
 .letter { border-radius: 4px; background: var(--fill-2); color: var(--quiet); font-size: 10px; font-weight: 600; }
 .on .letter { background: oklch(.3 .05 var(--hue) / .1); color: var(--ink); }
 
