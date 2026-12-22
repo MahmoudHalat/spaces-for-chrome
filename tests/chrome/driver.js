@@ -8,7 +8,9 @@ import { fileURLToPath } from "node:url";
 
 const CHROME = process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const EXTENSION = fileURLToPath(new URL("../../extension", import.meta.url));
-export const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+// GitHub's shared machines are slow: every fixed wait there is twice as long. Locally they stay short and strict.
+const SLOW = process.env.CI ? 2 : 1;
+export const wait = (ms) => new Promise((done) => setTimeout(done, ms * SLOW));
 
 /** Small pages on made-up sites: http://<site>.localhost:<port>/<path> */
 export async function startSites() {

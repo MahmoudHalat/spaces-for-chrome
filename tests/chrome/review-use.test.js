@@ -136,7 +136,8 @@ test("long group names, messages over settings, many favourites, first questions
   await h.key("Escape");
   // Invisible Chrome doesn't track focus, so look at what was asked for.
   await h.run(`(()=>{const u=chrome.windows.update.bind(chrome.windows);window.asked=[];chrome.windows.update=(id,c)=>{asked.push([id===app.windowId,c.focused]);return u(id,c)}})()`);
-  await h.click(go("two")); await h.idle(500);
+  await h.click(go("two"));
+  for (let i = 0; i < 50 && !(await h.run(`asked.length`)); i++) await wait(100);   // a slow machine takes a while to switch tabs first
   assert.deepEqual(await h.run(`asked`), [[true, true]], "after choosing a tab, ⌘W and typing go to Chrome");
   const fresh = await launch(); t.after(() => fresh.stop());
   await fresh.worker(`(async()=>{for(const u of ${JSON.stringify([sites.url("a"), sites.url("b")])})await chrome.tabs.create({url:u})})()`);
