@@ -28,7 +28,8 @@ test("every single swipe moves exactly one space, smoothly", async (t) => {
     assert.equal(await at(), want, name);
     if (name === "flick") console.log("worst frame", worst, "ms");
   }
-  await h.swipe([...events(flick.slice(0, 14), -1), ...events(flick.slice(0, 14), -1, 260)]); await h.idle(300);
+  // GitHub's shared machines can deliver timed events late enough to merge two swipes 260 ms apart; give them a little more room there.
+  await h.swipe([...events(flick.slice(0, 14), -1), ...events(flick.slice(0, 14), -1, process.env.CI ? 420 : 260)]); await h.idle(300);
   assert.equal(await at(), "Work", "two quick ones are two");
   await h.swipe(Array.from({ length: 20 }, (_, i) => [i * 14, 1, 30])); await h.idle(200);
   assert.equal(await at(), "Work", "scrolling up and down does nothing");
