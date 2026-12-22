@@ -394,12 +394,24 @@ const app = {
   watchWindow(window) {
     window.addEventListener("keydown", keys);
     window.addEventListener("resize", resized);
-    window.addEventListener("blur", () => closeMenu());
+    window.addEventListener("blur", () => { closeMenu(); letGo(); });
     window.document.addEventListener("pointerdown", (e) => { if (menuIsOpen() && !e.target.closest("#menu")) closeMenu(); }, true);
+    // While a button is down the list isn't redrawn: a redraw replaces the row under the pointer, and the click is lost.
+    window.document.addEventListener("pointerdown", () => { pressedAt = Date.now(); }, true);
+    window.addEventListener("pointerup", letGo, true);
+    window.addEventListener("pointercancel", letGo, true);
   },
 };
 
 let undoLast = null, undoWhole = false, toastTimer = 0, wantWide = false, widening = Promise.resolve(), holdUntil = 0;
+let pressedAt = 0;
+const pressing = () => Date.now() - pressedAt < 5000;   // a lost letting-go never stops redraws for long
+/** The button came up: redraw once the click it finished has run. */
+function letGo() {
+  if (!pressedAt) return;
+  pressedAt = 0;
+  setTimeout(draw, 0);
+}
 let damaged = false, firstRun = false, adoptAsked = true, offer = { groups: [], seen: null }, reopening = false, dismissedBackup = false;
 const isBlank = (tab) => /^(chrome:\/\/(newtab|new-tab-page)|about:blank)/.test(addressOf(tab));
 let followUser = false, closedTab = null, arriving = Promise.resolve();   // closedTab: he closed the current tab, and whether it was in the current space
@@ -499,7 +511,7 @@ function draw() {
 async function drawOnce() {
   takeChanges(await app.browser.read(app.state.spaces));
   if (followUser) await followActiveTab();
-  if (app.carousel.busy || isDragging() || app.reordering) return;   // drawn when it settles
+  if (app.carousel.busy || isDragging() || app.reordering || pressing()) return;   // drawn when it settles, or when the button comes up
   const left = holdUntil - Date.now();
   if (left > 0) {
     clearTimeout(waiting);

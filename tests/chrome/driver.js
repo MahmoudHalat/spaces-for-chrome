@@ -10,7 +10,9 @@ import test from "node:test";
 // Every Chrome a test starts is closed when its file ends, even after a failure or a timeout:
 // one left open keeps the test run alive for ever.
 const running = new Set();
-test.after(() => { for (const c of running) c.kill("SIGKILL"); });
+const killAll = () => { for (const c of running) c.kill("SIGKILL"); };
+test.after(killAll);
+process.on("exit", killAll);
 const CHROME = process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const EXTENSION = fileURLToPath(new URL("../../extension", import.meta.url));
 // GitHub's shared machines are slow: every fixed wait there is twice as long. Locally they stay short and strict.
@@ -42,7 +44,6 @@ export async function launch({ profile = fs.mkdtempSync(path.join(os.tmpdir(), "
   const chrome = spawn(CHROME, [`--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check", "--use-mock-keychain", "--disable-sync", "--remote-debugging-pipe", "--enable-unsafe-extension-debugging",
     "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding", "--disable-background-timer-throttling", "--host-resolver-rules=MAP *.google.com 127.0.0.1:9, MAP google.com 127.0.0.1:9", ...args, ...(headful ? [] : ["--headless=new", "--screen-info={1600x1000}", "--window-size=1100,760"]), ...(restore ? ["--restore-last-session"] : ["about:blank"])], { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"] });
   const exited = new Promise((done) => chrome.on("exit", done));
-  process.on("exit", () => chrome.kill("SIGKILL"));
   running.add(chrome); chrome.on("exit", () => running.delete(chrome));
 
   let lastId = 0, buffer = "";

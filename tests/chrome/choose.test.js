@@ -41,6 +41,26 @@ test("choose several pins with ⌘ and Shift, and make them open tabs in one go"
   assert.deepEqual(chrome.errors, []);
 });
 
+test("a redraw between pressing and letting go doesn't lose the click", async (t) => {
+  const { chrome, helper: h } = await ready(sites); t.after(() => chrome.stop());
+  // Pages update in the background all the time, and each update redraws the list.
+  async function clickThroughRedraw(selector, modifiers = 0) {
+    const p = await h.at(selector);
+    await h.mouse("mouseMoved", p.x, p.y);
+    await h.mouse("mousePressed", p.x, p.y, { button: "left", clickCount: 1, modifiers });
+    await h.run(`app.draw()`);
+    await h.mouse("mouseReleased", p.x, p.y, { button: "left", clickCount: 1, modifiers });
+    await h.idle(300);
+  }
+  await clickThroughRedraw(go("Gamma"), CMD);
+  assert.equal(await h.run(`view.doc.querySelector("#picked .count")?.textContent`), "1 chosen", "a row");
+  await clickThroughRedraw(bar("Make open tabs"));
+  assert.ok(!(await h.run(`app.space.pins.map(p=>p.title)`)).includes("Gamma"), "a button in the chosen bar");
+  await clickThroughRedraw(go("two"));
+  assert.match((await h.look()).url, /\/two/, "an open tab");
+  assert.deepEqual(chrome.errors, []);
+});
+
 test("dragging several chosen rows moves them all; tabs can be chosen, pinned and moved too", async (t) => {
   const { chrome, helper: h } = await ready(sites); t.after(() => chrome.stop());
   await click(h, go("Beta"), CMD); await click(h, go("Gamma"), CMD);
