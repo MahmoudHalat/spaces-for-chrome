@@ -28,12 +28,12 @@ export async function startSites() {
   return { url: (site, rest = "") => `http://${site}.localhost:${port}/${rest}`, stop: () => { server.closeAllConnections(); server.close(); } };
 }
 
-export async function launch({ profile = fs.mkdtempSync(path.join(os.tmpdir(), "spaces-test-")), headful = Boolean(process.env.HEADFUL), dark = true, restore = false } = {}) {
+export async function launch({ profile = fs.mkdtempSync(path.join(os.tmpdir(), "spaces-test-")), headful = Boolean(process.env.HEADFUL), dark = true, restore = false, args = [] } = {}) {
   fs.mkdirSync(path.join(profile, "Default"), { recursive: true });
   const preferences = path.join(profile, "Default", "Preferences");
   if (!fs.existsSync(preferences)) fs.writeFileSync(preferences, JSON.stringify({ browser: { theme: { color_scheme: dark ? 2 : 1 } }, signin: { allowed: false } }));
   const chrome = spawn(CHROME, [`--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check", "--use-mock-keychain", "--disable-sync", "--remote-debugging-pipe", "--enable-unsafe-extension-debugging",
-    "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding", "--disable-background-timer-throttling", ...(headful ? [] : ["--headless=new", "--screen-info={1600x1000}", "--window-size=1100,760"]), ...(restore ? ["--restore-last-session"] : ["about:blank"])], { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"] });
+    "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding", "--disable-background-timer-throttling", ...args, ...(headful ? [] : ["--headless=new", "--screen-info={1600x1000}", "--window-size=1100,760"]), ...(restore ? ["--restore-last-session"] : ["about:blank"])], { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"] });
   const exited = new Promise((done) => chrome.on("exit", done));
   process.on("exit", () => chrome.kill("SIGKILL"));
 

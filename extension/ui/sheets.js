@@ -33,7 +33,8 @@ function openSheet(app, name, title, content, closed = null) {
   sheet.scrollTop = scroll;
   $("gear").setAttribute("aria-expanded", name === "settings");
   app.widen(true);
-  if (!again) (sheet.querySelector("[data-first]") ?? sheet.querySelector("button, input"))?.focus({ preventScroll: true });
+  // Start on the first real choice, not on the close button, whose label would pop up.
+  if (!again) (sheet.querySelector("[data-first]") ?? sheet.querySelector(":scope > :not(header) button, :scope > :not(header) input, :scope > button"))?.focus({ preventScroll: true });
 }
 
 export function closeSheet(app) {

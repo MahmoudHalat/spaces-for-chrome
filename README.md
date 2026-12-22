@@ -8,6 +8,12 @@ A tab helper for Chrome on the Mac, for people who miss Arc. It floats over Chro
 - **Sleep** for every idle tab with one click.
 - **Import from Arc**, and backups to a file.
 
+![Spaces floating over Chrome's tab list: favourites, pinned links and folders, open tabs, Claude's groups, and a row of spaces to swipe between](docs/images/floating.png)
+
+![Three panels: several pins chosen at once, importing from Arc, and settings](docs/images/panels.png)
+
+*Choose several rows at once, bring everything over from Arc, and set it up your way. All the spaces, sites and tabs in these pictures are made up.*
+
 ## Is it safe?
 
 It can see tab titles and addresses, it makes no network requests of its own, and every line is there to read.
