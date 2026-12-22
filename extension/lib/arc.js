@@ -4,7 +4,7 @@
 // Lists alternate an id with the thing itself. A space's containerIDs alternates "pinned"/"unpinned" with the
 // id of a container item; topAppsContainerIDs alternates a login with the id of its favourites.
 import { isSafe, normalise, same } from "./links.js";
-import { MAX_DEPTH, addPin, addSpace, editSpace, freeName, removeSpace } from "./state.js";
+import { MAX_DEPTH, addPin, addSpace, editSpace, freeName, removeSpace, validate } from "./state.js";
 import { isEmoji } from "./emoji.js";
 
 const NOT_ARC = "This doesn't look like Arc's sidebar file.";
@@ -26,7 +26,7 @@ export function readArc(text) {
   const counts = { pinned: 0, favourites: 0, open: 0, folders: 0 };
   const skipped = [], used = new Set();
 
-  const nameOf = (item) => item.title || item.data.tab?.savedTitle || item.data.tab?.savedURL || "Untitled";
+  const nameOf = (item) => [item.title, item.data.tab?.savedTitle, item.data.tab?.savedURL].find((x) => x && typeof x === "string") ?? "Untitled";
   const children = (item) => (Array.isArray(item?.childrenIds) ? item.childrenIds : []).map((id) => items.get(id)).filter((i) => i && !used.has(i.id));
 
   /** Turns a container's children into links and folders, keeping their order. */
@@ -110,5 +110,7 @@ export function mergeArc(state, arc, choice) {
   if (first) next = { ...next, currentId: first };
   // Keep the order the spaces had in Arc.
   const rank = (s) => { const i = chosen.findIndex((c) => c.id === s.id || c.name.toLowerCase() === s.name.toLowerCase()); return i < 0 ? -1 : i; };
-  return { ...next, spaces: [...next.spaces].sort((a, b) => rank(a) - rank(b)) };
+  const checked = validate({ ...next, spaces: [...next.spaces].sort((a, b) => rank(a) - rank(b)) });
+  if (!checked.ok) throw new Error(`This can't be imported: ${checked.error}. Nothing was changed.`);
+  return checked.state;
 }

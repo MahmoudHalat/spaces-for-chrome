@@ -1,4 +1,4 @@
-# Runs once the project is on GitHub: on every push, and weekly against Chrome and Chrome Beta.
+# Runs on every push, and weekly against Chrome and Chrome Beta.
 name: Checks
 on:
   push:
@@ -15,8 +15,8 @@ jobs:
       matrix:
         channel: [stable, beta]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce   # v7.2.0
         with: { node-version: 24 }
       - name: Install Chrome
         run: brew install --cask ${{ matrix.channel == 'beta' && 'google-chrome@beta' || 'google-chrome' }} || true

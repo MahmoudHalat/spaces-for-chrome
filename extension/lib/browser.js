@@ -1,7 +1,7 @@
 // The only file that opens, closes, moves or groups tabs.
 //
 // Each space is one Chrome tab group with the space's name. Each pin owns at most one tab: a space's pin
-// only ever uses a tab inside that space, and a favourite keeps a tab of its own that follows him around.
+// only ever uses a tab inside that space, and a favourite keeps a tab of its own that follows the user around.
 import { isSafe, same } from "./links.js";
 import { linksIn, COLORS } from "./state.js";
 import { readMark } from "./claude.js";
@@ -28,6 +28,9 @@ async function attempt(call) {
 export const keyOf = (link, space, current) => (space ? link.id : `${link.id}@${current.id}`);
 
 export const addressOf = (tab) => tab.pendingUrl || tab.url || "";
+
+/** Closing several at once spares tabs that Undo couldn't bring back (files, very long addresses) and ones pinned in Chrome itself. */
+export const mayClose = (tab) => !tab.pinned && (isSafe(addressOf(tab)) || /^(chrome|about):/.test(addressOf(tab)));
 
 /** A tab that hasn't reached its page yet forgets its address if it's put to sleep. */
 const canSleep = (tab) => Boolean(tab.url) && !tab.pendingUrl && tab.url !== "about:blank" && !tab.url.startsWith("chrome-extension:");
@@ -114,7 +117,7 @@ export class Browser {
 
   /**
    * Right after a restart or reopening, gives pins their tabs back: first those at a pin's own address, then those
-   * where a pin's tab last was. Only then: at any other time an open tab is his own, even if it's at a pinned address.
+   * where a pin's tab last was. Only then: at any other time an open tab is the user's own, even if it's at a pinned address.
    */
   #claim() {
     if (!this.unclaimed || !this.tabs.some((t) => isSafe(t.url))) return;
@@ -194,9 +197,11 @@ export class Browser {
     return this.groups.filter((g) => !ours.has(g.id) && !readMark(g.title).status);
   }
 
+  /** Claude's groups. A space is never one, whatever its name starts with. */
   claudeGroups() {
-    const order = { asks: 0, working: 1, unknown: 2, done: 3 };
+    const order = { asks: 0, working: 1, unknown: 2, done: 3 }, ours = new Set(Object.values(this.tracked).map((t) => t.groupId));
     return this.groups
+      .filter((group) => !ours.has(group.id))
       .map((group) => ({ group, ...readMark(group.title), tabs: this.tabs.filter((t) => t.groupId === group.id) }))
       .filter((c) => c.status && c.tabs.length)
       .sort((a, b) => order[a.status] - order[b.status]);
@@ -299,7 +304,7 @@ export class Browser {
     await attempt(() => chrome.tabGroups.update(groupId, { title: space.name, color: space.color }));
   }
 
-  /** Puts a space's tabs back in a group after they were ungrouped. If he is dragging one, it waits, and leaves it where he drops it. */
+  /** Puts a space's tabs back in a group after they were ungrouped. If one is being dragged, it waits, and leaves it where it's dropped. */
   async regroup(tabIds, space) {
     await wait(500);
     for (let tries = 0; tries < 100; tries++) {
@@ -307,7 +312,7 @@ export class Browser {
       const loose = now.filter((t) => tabIds.includes(t.id) && t.groupId === -1).map((t) => t.id);
       if (!loose.length) return;
       try {
-        await chrome.tabs.move(loose[0], { index: now.find((t) => t.id === loose[0]).index });   // refused while he is dragging
+        await chrome.tabs.move(loose[0], { index: now.find((t) => t.id === loose[0]).index });   // refused during a drag
         return this.put(loose, space);
       } catch {
         await wait(100);
@@ -468,7 +473,7 @@ export class Browser {
 
   /**
    * Visits sites once, in a minimised window of their own, so Chrome saves their icons. Spaces itself downloads
-   * nothing: Chrome loads the page as if he had opened it. @returns {{url, page}[]} each site that gave an icon, and the page it ended up on
+   * nothing: Chrome loads the page as if the user had opened it. @returns {{url, page}[]} each site that gave an icon, and the page it ended up on
    */
   async loadIcons(urls, onProgress) {
     const window = await attempt(() => chrome.windows.create({ state: "minimized", focused: false }));

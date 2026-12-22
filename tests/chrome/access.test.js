@@ -7,7 +7,7 @@ const tabs = [["Work", "cyan", ["alpha", "one", "two"]], ["Home", "blue", ["maps
 
 for (const look of ["dark", "light"]) {
   test(`${look}: readable and nothing cut off at every width`, async (t) => {
-    const { chrome, helper: h } = await ready(sites, { tabs, options: { place: "dock", look }, dark: look === "dark" }); t.after(() => chrome.stop());
+    const { chrome, helper: h } = await ready(sites, { tabs, options: { look }, dark: look === "dark" }); t.after(() => chrome.stop());
     for (const width of [86, 208, 240, 400]) {
       await h.run(`chrome.windows.getCurrent().then(o=>chrome.windows.update(o.id,{width:${width},height:760})).then(()=>1)`); await h.idle(500);
       const got = await h.run(`innerWidth`);
@@ -25,40 +25,40 @@ for (const look of ["dark", "light"]) {
         for(const [text,backs] of [["--text",[["--high"],["--base"],["--sheet"],["--high","--fill-2"]]],["--quiet",[["--high"],["--base"],["--sheet"],["--high","--fill"]]],["--accent",[["--high"],["--base"],["--sheet"]]],["--ink",[["--card"]]],["--warn",[["--base","--fill","--warn-fill"]]],["--danger",[["--sheet"]]]])for(const back of backs){const b=back.map(v),B=lum(over(b)),T=lum(over([...b,v(text)])),r=(Math.max(B,T)+.05)/(Math.min(B,T)+.05);if(r<4.5)bad.push(name+" "+text+" on "+back.join("+")+" "+r.toFixed(2))}}return bad})()`);
     assert.deepEqual(low, []);
     await h.run(`chrome.windows.getCurrent().then(o=>chrome.windows.update(o.id,{width:240})).then(()=>1)`); await wait(300);
-    await h.run(`app.carousel.sync(0);view.doc.getElementById("gear").click()`); await wait(500); await h.shot(`${look}-settings`);
+    await h.run(`app.carousel.sync(0);document.getElementById("gear").click()`); await wait(500); await h.shot(`${look}-settings`);
     assert.deepEqual(chrome.errors, []);
   });
 }
 
 test("everything can be reached and used from the keyboard", async (t) => {
   const { chrome, helper: h } = await ready(sites, { tabs }); t.after(() => chrome.stop());
-  await h.run(`view.doc.getElementById("query").focus()`);
+  await h.run(`document.getElementById("query").focus()`);
   const seen = [];
   for (let i = 0; i < 40; i++) {
     await h.key("Tab");
-    const at = await h.run(`(()=>{const e=view.doc.activeElement;return e===view.doc.body?"":(e.getAttribute("aria-label")||e.title||e.dataset.tip||e.textContent.trim()).split("\\n")[0]})()`);
+    const at = await h.run(`(()=>{const e=document.activeElement;return e===document.body?"":(e.getAttribute("aria-label")||e.title||e.dataset.tip||e.textContent.trim()).split("\\n")[0]})()`);
     if (!at || seen.includes(at) && at === seen[0]) break;
     seen.push(at);
   }
-  for (const want of ["Float over Chrome", "Mail", "More for Work", "Alpha", "Unpin Alpha", "Clients", "New tab", "Settings", "Home"]) assert.ok(seen.includes(want), `${want} missing from ${seen.join(", ")}`);
+  for (const want of ["Mail", "More for Work", "Alpha", "Unpin Alpha", "Clients", "New tab", "Settings", "Home"]) assert.ok(seen.includes(want), `${want} missing from ${seen.join(", ")}`);
   assert.ok(!seen.includes("Maps"), "spaces off to the side are skipped");
-  await h.run(`view.doc.querySelector('.go[title="one"], .go[data-tip="one"]').focus()`); await h.key("Enter"); await h.idle(400);
+  await h.run(`document.querySelector('.go[title="one"], .go[data-tip="one"]').focus()`); await h.key("Enter"); await h.idle(400);
   assert.equal((await h.look()).title, "one");
-  assert.equal(await h.run(`(view.doc.activeElement.title||view.doc.activeElement.dataset.tip)`), "one", "focus stays put after a redraw");
-  await h.run(`view.doc.querySelectorAll("#spaces button")[0].focus()`); await h.key("ArrowRight"); await h.key("Enter"); await h.idle(500);
+  assert.equal(await h.run(`(document.activeElement.title||document.activeElement.dataset.tip)`), "one", "focus stays put after a redraw");
+  await h.run(`document.querySelectorAll("#spaces button")[0].focus()`); await h.key("ArrowRight"); await h.key("Enter"); await h.idle(500);
   assert.equal((await h.look()).space, "Home");
-  await h.run(`view.doc.getElementById("gear").focus()`); await h.key("Enter"); await wait(200); await h.key("Escape");
-  assert.equal(await h.run(`view.doc.activeElement.id`), "gear", "closing settings gives focus back");
+  await h.run(`document.getElementById("gear").focus()`); await h.key("Enter"); await wait(200); await h.key("Escape");
+  assert.equal(await h.run(`document.activeElement.id`), "gear", "closing settings gives focus back");
 });
 
 test("too many spaces become dots, which still work", async (t) => {
   const { chrome, helper: h } = await ready(sites); t.after(() => chrome.stop());
   for (const [n, e] of [["Video", "🎬"], ["Books", "📚"], ["Shop", "🛒"], ["Trips", "✈️"], ["Music", "🎧"]]) await h.run(`import("./lib/state.js").then(S=>app.change(s=>S.addSpace(s,{name:"${n}",icon:"${e}"})))`);
   await h.idle(400);
-  const v = await h.run(`(()=>{const b=view.doc.getElementById("spaces");return {dots:b.classList.contains("dots"),fits:b.scrollWidth<=b.clientWidth}})()`);
+  const v = await h.run(`(()=>{const b=document.getElementById("spaces");return {dots:b.classList.contains("dots"),fits:b.scrollWidth<=b.clientWidth}})()`);
   assert.deepEqual(v, { dots: true, fits: true });
   await h.shot("dots");
-  const dot = (i) => `(view.doc.querySelectorAll("#spaces button")[${i}])`;
+  const dot = (i) => `(document.querySelectorAll("#spaces button")[${i}])`;
   await h.click(dot(6)); await h.idle(700);
   assert.equal((await h.look()).space, "Trips");
   await h.drag(dot(0), dot(4)); await h.idle(500);

@@ -19,6 +19,19 @@ export function accountIn(url) {
   return param !== null && /^\d{1,2}$/.test(param) ? Number(param) : null;
 }
 
+/** The account someone switched to in a pin's tab. Counts only from one Google app to another: any other site could send its tab to an address with a number in it. */
+export function accountChosen(pinUrl, tabUrl) {
+  const isApp = (url) => {
+    try {
+      const { hostname } = new URL(url);
+      return hostname in PATHS || hostname === "docs.google.com";
+    } catch {
+      return false;
+    }
+  };
+  return isApp(pinUrl) && isApp(tabUrl) ? accountIn(tabUrl) : null;
+}
+
 /** The same Google address, for account `n`. Other addresses, and n of null, come back unchanged. */
 export function withAccount(url, n) {
   if (n === null || n === undefined) return url;

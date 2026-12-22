@@ -50,3 +50,10 @@ test("merging fills an empty first space, keeps Arc's order, and leaves unticked
   assert.equal(added.pins.at(-1).title, "Open in Arc"); assert.equal(added.pins.at(-1).children[0].title, "Loose");
   assert.equal(S.validate(two).ok, true);
 });
+test("titles that aren't text can't break the list", async () => {
+  const S = await import("../../extension/lib/state.js"), d = JSON.parse(small);
+  for (const i of d.sidebar.containers[1].items) if (i && typeof i === "object") i.title = { odd: 1 };
+  const arc = readArc(JSON.stringify(d)), s = mergeArc(S.empty(), arc, { spaces: new Set(arc.spaces.map((x) => x.id)), open: new Set(), favourites: true });
+  for (const l of S.allLinks(s)) assert.equal(typeof l.title, "string");
+  assert.ok(s.spaces.every((x) => x.pins.every((p) => typeof p.title === "string")));
+});

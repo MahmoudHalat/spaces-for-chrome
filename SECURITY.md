@@ -1,18 +1,20 @@
 # Security
 
-Spaces can see the titles and addresses of your tabs. It is built so that it can't send them anywhere.
+Spaces can see the titles and addresses of your tabs. It never sends them anywhere.
 
 **What it promises:**
 
 - Four permissions only: `tabs`, `tabGroups`, `storage` and `favicon`. No access to page contents.
-- No network requests of its own. The page policy blocks every connection, and there is no analytics.
+- No network requests of its own. The page policy blocks network requests from its pages, and there is no analytics.
 - No outside code: no packages and no build step. The files in `extension/` are exactly what runs.
 - Page titles are only ever shown as text, never run as code.
-- Tabs are opened only for what you click, reopen or undo, or once per site if you choose to load site icons.
+- Web addresses are opened only for what you click, reopen or undo, or once per site if you choose to load site icons.
 - Only `http` and `https` addresses are opened, including from imported or restored files.
 - Off in incognito windows.
 
-`npm test` checks these rules against every file, so a change that breaks one fails the tests.
+**What it keeps, on this Mac only:** your spaces and pinned links; the titles and addresses of the tabs open in your last five sessions, to offer them back after a crash; where each pin's tab last was; and one address per pinned site, to show its icon. Clearing Chrome's history doesn't clear these. Removing the extension does.
+
+`npm test` looks for the usual ways to break these rules in every file. It's a safety net, not a proof, so changes are read too.
 
 ## Reporting a problem
 

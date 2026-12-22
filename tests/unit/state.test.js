@@ -132,3 +132,8 @@ test("undo never puts a folder somewhere that couldn't be read back", () => {
   s = S.putBack(s, at.node, at);
   assert.equal(S.validate(s).ok, true); assert.equal(S.find(s, "f").parentId, null); assert.ok(S.find(s, "id-In"));
 });
+test("a saved item can't pass itself off as an open tab", () => {
+  const s = S.empty();
+  s.favourites = [{ id: "tab-12", type: "link", title: "x", url: "https://x.com/" }];
+  assert.equal(S.validate(s).ok, false);
+});

@@ -1,5 +1,5 @@
 // Draws one space: its name, pinned links and folders, then its open tabs.
-import { addressOf } from "../lib/browser.js";
+import { addressOf, mayClose } from "../lib/browser.js";
 import { host, isSafe } from "../lib/links.js";
 import { linksIn } from "../lib/state.js";
 import { el, iconButton, svg } from "./dom.js";
@@ -146,7 +146,8 @@ export function drawSpace(app, page, space) {
 
   const bar = el("div", "bar");
   bar.append(el("h2", "", tabs.length ? `${tabs.length} open` : "No open tabs"));
-  if (tabs.length) bar.append(iconButton("sweep", `Close ${tabs.length} open tab${tabs.length > 1 ? "s" : ""}`, () => app.closeTabs(tabs), `Close ${tabs.length} open tab${tabs.length > 1 ? "s" : ""}\nPinned tabs stay`));
+  const closable = tabs.filter(mayClose), label = `Close ${closable.length} open tab${closable.length > 1 ? "s" : ""}`;
+  if (closable.length) bar.append(iconButton("sweep", label, () => app.closeTabs(closable), `${label}\nPinned tabs stay`));
   bar.append(iconButton("plus", "New tab", () => app.newTab()));
 
   rowsOf(page).replaceChildren(name, ...space.pins.map((node, i) => drawNode(app, node, space, null, i)), bar, ...tabs.map((tab) => openRow(app, tab, space)));
@@ -167,7 +168,7 @@ export function drawFavourites(app, holder) {
   holder.classList.toggle("empty", !app.state.favourites.length);
 }
 
-/** Claude's groups: those that need him first, then working, then finished. */
+/** Claude's groups: those that need the user first, then working, then finished. */
 export function drawClaude(app, holder) {
   const groups = app.browser.claudeGroups(), done = groups.filter((g) => g.status === "done").length;
   if (!groups.length) return holder.replaceChildren();

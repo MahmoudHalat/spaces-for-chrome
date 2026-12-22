@@ -1,6 +1,6 @@
 // Which tabs were open, kept so they can be offered back after Chrome quits or crashes.
 //   Session {id, at, groups: [{title, color, tabs: [{title, url}]}]}   newest first; title "" means tabs in no group.
-import { isSafe, same } from "./links.js";
+import { isSafe, normalise, same } from "./links.js";
 
 export const KEEP = 5;
 
@@ -14,8 +14,9 @@ export function record(sessions, id, groups, at = Date.now()) {
 
 /** Tabs from `groups` that aren't open now, grouped as they were. */
 export function missing(groups, openUrls) {
+  const open = new Set(openUrls.map(normalise));
   return groups
-    .map((g) => ({ ...g, tabs: g.tabs.filter((t) => isSafe(t.url) && !openUrls.some((url) => same(url, t.url))) }))
+    .map((g) => ({ ...g, tabs: g.tabs.filter((t) => isSafe(t.url) && !open.has(normalise(t.url))) }))
     .filter((g) => g.tabs.length);
 }
 

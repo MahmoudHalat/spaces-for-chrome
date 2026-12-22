@@ -185,7 +185,7 @@ export function moveNode(state, id, { spaceId, folderId = null, favourites = fal
 export function validate(value) {
   const seen = new Set();
   const id = (v) => {
-    if (typeof v !== "string" || !/^[\w-]{1,100}$/.test(v)) fail("an item has no proper id");
+    if (typeof v !== "string" || !/^(?!tab-)[\w-]{1,100}$/.test(v)) fail("an item has no proper id");
     if (seen.has(v)) fail("two items share an id");
     seen.add(v);
     return v;

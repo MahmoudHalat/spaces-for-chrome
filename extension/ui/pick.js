@@ -1,11 +1,11 @@
 // Choosing several rows at once: ⌘-click adds or removes one, Shift-click takes everything in between.
-import { $, el, iconButton, view } from "./dom.js";
+import { $, el, iconButton } from "./dom.js";
 import { openMenu } from "./menu.js";
 
 export const picked = new Set();   // row keys: a pin's or folder's id, or "tab-<id>" for an open tab
 let anchor = null;
 
-const rowsOnPage = () => [...(view.doc.querySelector(".page:not([inert])")?.querySelectorAll(".row[data-node], .row[data-tab]") ?? [])].filter((r) => !r.closest(".slot:not([data-open])"));
+const rowsOnPage = () => [...(document.querySelector(".page:not([inert])")?.querySelectorAll(".row[data-node], .row[data-tab]") ?? [])].filter((r) => !r.closest(".slot:not([data-open])"));
 
 /**
  * Like Finder: ⌘-click adds or removes one row. Shift-click selects everything from the starting point to this row,
@@ -15,7 +15,7 @@ export function pick(row, range) {
   const key = row.dataset.key;
   if (range) {
     const rows = rowsOnPage().map((r) => r.dataset.key);
-    anchor ??= view.doc.querySelector(".page:not([inert]) .row.on")?.dataset.key ?? key;
+    anchor ??= document.querySelector(".page:not([inert]) .row.on")?.dataset.key ?? key;
     const from = rows.indexOf(anchor), to = rows.indexOf(key);
     if (from < 0 || to < 0) return;
     picked.clear();
@@ -43,7 +43,7 @@ export function clearPicks() {
 export function drawPicks(app) {
   const rows = rowsOnPage(), here = new Set(rows.map((r) => r.dataset.key));
   for (const key of [...picked]) if (!here.has(key)) picked.delete(key);
-  for (const row of view.doc.querySelectorAll(".row.picked")) row.classList.remove("picked");
+  for (const row of document.querySelectorAll(".row.picked")) row.classList.remove("picked");
   for (const row of rows) if (picked.has(row.dataset.key)) row.classList.add("picked");
   const bar = $("picked"), { nodes, tabs } = app.pickedItems();
   bar.hidden = !picked.size;

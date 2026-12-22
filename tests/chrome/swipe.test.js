@@ -44,7 +44,7 @@ test("every single swipe moves exactly one space, smoothly", async (t) => {
 
 test("tabs changing mid-swipe don't interrupt it; colour blends; reduced motion switches at once", async (t) => {
   const { chrome, helper: h } = await ready(sites, { state: four() }); t.after(() => chrome.stop());
-  const hue = () => h.run(`Number(view.doc.documentElement.style.getPropertyValue("--hue"))`);
+  const hue = () => h.run(`Number(document.documentElement.style.getPropertyValue("--hue"))`);
   const from = await hue();
   const swipe = h.swipe(events(Array(25).fill(3)));
   await new Promise((done) => setTimeout(done, 200));   // mid-swipe on purpose: not stretched on slow machines

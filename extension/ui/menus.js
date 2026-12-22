@@ -1,5 +1,5 @@
 // What each right-click menu offers.
-import { addFolder, addPin, editNode, moveNode, find } from "../lib/state.js";
+import { addFolder, editNode, moveNode, find } from "../lib/state.js";
 import { addressOf } from "../lib/browser.js";
 import { isSafe } from "../lib/links.js";
 import { openMenu } from "./menu.js";

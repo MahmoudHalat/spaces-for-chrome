@@ -43,12 +43,9 @@ def windows(name):
     return wins
 
 
-def scene(name, margin=80, floating=False):
-    """Every window of one moment, where they were on screen, the biggest (Chrome) first.
-    floating: just Chrome and the floating window, not the placeholder left where Spaces was docked."""
+def scene(name, margin=80):
+    """Every window of one moment, where they were on screen, the biggest (Chrome) first."""
     wins = sorted(windows(name), key=lambda w: (w["layer"], -w["w"] * w["h"]))
-    if floating:
-        wins = [w for i, w in enumerate(wins) if i == 0 or w["layer"] > 0]
     scale = wins[0]["img"].width / wins[0]["w"]
     left, top = min(w["x"] for w in wins), min(w["y"] for w in wins)
     right, bottom = max(w["x"] + w["w"] for w in wins), max(w["y"] + w["h"] for w in wins)
@@ -66,7 +63,6 @@ def helper_only(name):
 
 
 save(scene("docked"), "docked.png", 2000)
-save(scene("floating", floating=True), "floating.png", 2000)
 
 panels = [helper_only(n) for n in ("chosen", "import", "settings")]
 scale = 2

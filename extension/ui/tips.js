@@ -1,5 +1,5 @@
 // Hover labels: quick, readable, and kept inside the window. Any element with a `title` gets one.
-import { $, el, view } from "./dom.js";
+import { $, el } from "./dom.js";
 
 let timer = 0, target = null, hiddenAt = 0;
 
@@ -24,7 +24,7 @@ function show() {
   const [first, ...more] = target.dataset.tip.split("\n"), tip = $("tip");
   tip.replaceChildren(el("b", "", first), ...more.map((line) => el("span", "", line)));
   tip.hidden = false;
-  const at = target.getBoundingClientRect(), page = view.doc.documentElement;
+  const at = target.getBoundingClientRect(), page = document.documentElement;
   const left = Math.min(page.clientWidth - tip.offsetWidth - 6, at.left + at.width / 2 - tip.offsetWidth / 2);
   const below = at.bottom + tip.offsetHeight + 12 < page.clientHeight;
   tip.style.left = `${Math.max(6, left)}px`;
@@ -57,12 +57,12 @@ export function setTip(element, text) {
   else element.title = text;
 }
 
-/** Turns labels on for a document; called once for each window. */
-export function watchTips(doc) {
-  doc.addEventListener("pointerover", (e) => over(e.target, 320));
-  doc.addEventListener("focusin", (e) => { if (e.target.matches?.(":focus-visible")) over(e.target, 500); });
+/** Turns labels on. */
+export function watchTips() {
+  document.addEventListener("pointerover", (e) => over(e.target, 320));
+  document.addEventListener("focusin", (e) => { if (e.target.matches?.(":focus-visible")) over(e.target, 500); });
   for (const event of ["pointerdown", "wheel", "keydown"]) {
-    doc.addEventListener(event, () => { hideTip(); hiddenAt = 0; target = null; }, { passive: true, capture: true });
+    document.addEventListener(event, () => { hideTip(); hiddenAt = 0; target = null; }, { passive: true, capture: true });
   }
-  doc.documentElement.addEventListener("pointerleave", () => { hideTip(); target = null; });
+  document.documentElement.addEventListener("pointerleave", () => { hideTip(); target = null; });
 }

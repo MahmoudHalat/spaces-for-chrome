@@ -4,7 +4,7 @@ import { search } from "../lib/emoji.js";
 import { mergeArc, readArc } from "../lib/arc.js";
 import { fromBackup, toBackup } from "../lib/backup.js";
 import { countTabs } from "../lib/sessions.js";
-import { $, describe, el, iconButton, view, win } from "./dom.js";
+import { $, describe, el, iconButton } from "./dom.js";
 import { hideTip } from "./tips.js";
 
 export const HUES = { cyan: 215, blue: 265, purple: 300, pink: 350, red: 25, orange: 58, yellow: 95, green: 155 };
@@ -19,7 +19,7 @@ function openSheet(app, name, title, content, closed = null) {
   const again = sheetIsOpen() && currentName === name;
   if (!again) {
     onClosed?.();
-    if (!sheetIsOpen()) opener = describe(view.doc.activeElement);
+    if (!sheetIsOpen()) opener = describe(document.activeElement);
   }
   onClosed = closed;
   currentName = name;
@@ -128,7 +128,7 @@ function list(items) {
   return box;
 }
 
-let moreOpen = false;   // "More" stays as he left it while the helper is open
+let moreOpen = false;   // "More" stays as it was left while the helper is open
 
 export function settings(app) {
   const o = app.options, set = (change) => app.setOptions(change), again = () => settings(app);
@@ -139,11 +139,10 @@ export function settings(app) {
     el("summary", "", "More"),
     slider("Colour strength", o.tint, (tint) => app.preview({ tint }), () => app.saveOptions()),
     slider("Texture", o.grain, (grain) => app.preview({ grain }), () => app.saveOptions()),
-    toggle("Follow Chrome", o.follow, (follow) => { set({ follow }); if (follow) app.windows.learn(); }, "Moves with Chrome's window"),
-    toggle("Float only over Chrome", o.onlyWithChrome, (onlyWithChrome) => set({ onlyWithChrome }), "Docks when you switch to another app"),
+    toggle("Follow Chrome", o.follow, (follow) => set({ follow }), "Moves with Chrome's window"),
     toggle("Open when Chrome starts", o.openAtStart, (openAtStart) => set({ openAtStart })),
     list([
-      ["Line up with Chrome", () => app.windows.lineUp()],
+      ["Line up with Chrome", () => app.lineUp()],
       ["Back up to a file", () => backUp(app)],
       ["Restore from a backup", () => restoreSheet(app)],
       ["Load missing site icons", async () => {
@@ -153,7 +152,7 @@ export function settings(app) {
       }],
       ["Reopen earlier tabs", () => earlierSheet(app)],
     ]),
-    button("Close Spaces", () => app.windows.closeHelper(), "wide quiet"),
+    button("Close Spaces", () => app.close(), "wide quiet"),
   );
   openSheet(app, "settings", "Settings", [
     el("h2", "section", "Appearance"),
@@ -161,8 +160,7 @@ export function settings(app) {
     el("div", "space-colour", `${app.space.icon}  ${app.space.name}`),
     swatches(`Colour of ${app.space.name}`, app.space.color, (color) => app.change((s) => editSpace(s, app.space.id, { color }))),
     el("h2", "section", "Window"),
-    choice("Place", [["float", "Floating"], ["dock", "Docked"]], app.windows.floating ? "float" : "dock", (place) => app.windows.setPlace(place), true),
-    choice("Side", [["left", "Left side"], ["right", "Right side"]], o.side, (side) => { set({ side }); app.windows.lineUp(); }, true),
+    choice("Side", [["left", "Left side"], ["right", "Right side"]], o.side, (side) => { set({ side }); app.lineUp(); }, true),
     list([["New space", () => spaceEditor(app, null, again)], ["Import from Arc", () => importSheet(app)]]),
     more,
   ]);
@@ -243,7 +241,7 @@ function emojiPicker(onPick) {
     if (e.key === "ArrowDown") { e.preventDefault(); grid.querySelector("button")?.focus(); }
   });
   grid.addEventListener("keydown", (e) => {
-    const all = [...grid.querySelectorAll("button")], at = all.indexOf(view.doc.activeElement);
+    const all = [...grid.querySelectorAll("button")], at = all.indexOf(document.activeElement);
     const across = Math.max(1, Math.floor(grid.clientWidth / 30)), step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: across, ArrowUp: -across }[e.key];
     if (!step) return;
     e.preventDefault();
@@ -286,19 +284,13 @@ export function confirmSheet(app, title, text, action) {
 
 function filePicker(label, run, first = true) {
   const line = el("label", "wide main file", label), input = el("input", "", null, { type: "file", accept: ".json,application/json" });
-  // The file window takes focus from Chrome; floating mustn't dock because of it.
-  input.addEventListener("click", () => { app_choosing(true); });
-  input.addEventListener("cancel", () => app_choosing(false));
   if (first) input.dataset.first = "";
-  input.addEventListener("change", async () => { app_choosing(false); if (input.files[0]) run(await input.files[0].text()); });
+  input.addEventListener("change", async () => { if (input.files[0]) run(await input.files[0].text()); });
   line.append(input);
   return line;
 }
 
 const ICONS_NOTE = "Opens each site once in a minimised window, so Chrome saves its icon. Spaces itself downloads nothing. The sites see a visit, and it appears in your history.";
-let chooser = null;
-export const watchChoosing = (app) => { chooser = app; };
-const app_choosing = (on) => { if (chooser) chooser.choosingFile = on; };
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const ARC_FOLDER = "~/Library/Application Support/Arc";
 
@@ -307,10 +299,10 @@ export function importSheet(app, trouble = null) {
   steps.append(el("li", "", "Copy this folder's address:"), el("li", "", "Click “Choose Arc's file”, press ⌘⇧G, and paste it."), el("li", "", "Open StorableSidebar.json."));
   const path = button(ARC_FOLDER, async () => {
     try {
-      await win().navigator.clipboard.writeText(ARC_FOLDER);
+      await navigator.clipboard.writeText(ARC_FOLDER);
       path.textContent = "Copied";
     } catch {
-      win().getSelection().selectAllChildren(path);
+      getSelection().selectAllChildren(path);
     }
     setTimeout(() => { path.textContent = ARC_FOLDER; }, 1500);
   }, "path");
@@ -348,7 +340,13 @@ function previewImport(app, arc) {
     arc.skipped.length ? skipped : null,
     toggle("Load site icons", false, (on) => { chosen.icons = on; }, ICONS_NOTE),
     button("Import", async () => {
-      const before = app.state, next = mergeArc(app.state, arc, chosen);
+      const before = app.state;
+      let next;
+      try {
+        next = mergeArc(before, arc, chosen);
+      } catch (error) {
+        return importSheet(app, error.message);
+      }
       closeSheet(app);
       await app.finishImport(next);
       app.toast("Imported from Arc", () => app.replaceState(before, { go: before.currentId }), { whole: true });
@@ -357,12 +355,17 @@ function previewImport(app, arc) {
   ]);
 }
 
-export function backUp(app) {
-  const now = Date.now(), state = { ...app.state, lastBackupAt: now };
-  const link = el("a", "", null, { download: `spaces-backup-${new Date(now).toISOString().slice(0, 10)}.json` });
-  link.href = URL.createObjectURL(new Blob([toBackup(state, app.options)], { type: "application/json" }));
+/** Saves text as a file in the Downloads folder. */
+function download(name, text) {
+  const link = el("a", "", null, { download: `${name}-${new Date().toISOString().slice(0, 10)}.json` });
+  link.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+}
+
+export function backUp(app) {
+  const state = { ...app.state, lastBackupAt: Date.now() };
+  download("spaces-backup", toBackup(state, app.options));
   app.replaceState(state);
   app.toast("Backed up to your Downloads folder");
 }
@@ -377,7 +380,8 @@ export async function earlierSheet(app) {
     : [el("p", "", "Nothing yet. Tabs are remembered each time Chrome quits or crashes.")]);
 }
 
-export function restoreSheet(app, trouble = null) {
+export async function restoreSheet(app, trouble = null) {
+  const { damagedState } = await chrome.storage.local.get("damagedState");
   openSheet(app, "restore", "Restore from a backup", [
     el("p", "", "Replaces your spaces and pinned links with the ones in the file. Open tabs stay open. You can undo this right after."),
     trouble && problem(trouble),
@@ -390,6 +394,7 @@ export function restoreSheet(app, trouble = null) {
       await app.replaceState(file.state, { go: file.state.currentId });
       app.toast("Backup restored", () => { app.setOptions(options); return app.replaceState(before, { go: before.currentId }); }, { whole: true });
     }),
+    damagedState !== undefined && button("Save the damaged copy to a file", () => download("spaces-damaged", JSON.stringify(damagedState, null, 2))),
   ]);
 }
 

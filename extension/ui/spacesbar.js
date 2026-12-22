@@ -1,5 +1,5 @@
 // The row of spaces at the bottom. When the emojis don't fit, all but the current one shrink to dots.
-import { $, el, view } from "./dom.js";
+import { $, el } from "./dom.js";
 import { hideTip } from "./tips.js";
 import * as menus from "./menus.js";
 

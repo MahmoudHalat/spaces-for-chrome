@@ -1,5 +1,5 @@
 // A small menu at the pointer, or under a button. Works with the mouse and the keyboard.
-import { $, describe, el, view } from "./dom.js";
+import { $, describe, el } from "./dom.js";
 import { hideTip } from "./tips.js";
 
 let opener = null;
@@ -19,7 +19,7 @@ export function closeMenu(refocus = false) {
  */
 export function openMenu({ x, y, from = null }, items) {
   hideTip();
-  opener = describe(from ?? view.doc.activeElement);
+  opener = describe(from ?? document.activeElement);
   const menu = $("menu");
   const fill = (list, back) => {
     const rows = list.map((item) => {
@@ -42,7 +42,7 @@ export function openMenu({ x, y, from = null }, items) {
     }
     menu.replaceChildren(...rows);
     menu.hidden = false;
-    const page = view.doc.documentElement;
+    const page = document.documentElement;
     menu.style.left = `${Math.max(6, Math.min(x, page.clientWidth - menu.offsetWidth - 6))}px`;
     menu.style.top = `${Math.max(6, Math.min(y, page.clientHeight - menu.offsetHeight - 6))}px`;
     menu.querySelector("button")?.focus({ preventScroll: true });
@@ -52,7 +52,7 @@ export function openMenu({ x, y, from = null }, items) {
 
 export function menuKeys(event) {
   if (!menuIsOpen()) return false;
-  const buttons = [...$("menu").querySelectorAll("button")], at = buttons.indexOf(view.doc.activeElement);
+  const buttons = [...$("menu").querySelectorAll("button")], at = buttons.indexOf(document.activeElement);
   const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
   if (step) buttons[(at + step + buttons.length) % buttons.length].focus();
   else if (event.key === "Escape" || event.key === "Tab") closeMenu(true);

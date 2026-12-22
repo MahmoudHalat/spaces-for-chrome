@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { accountIn, withAccount } from "../../extension/lib/accounts.js";
+import { accountChosen, accountIn, withAccount } from "../../extension/lib/accounts.js";
 
 test("reads which Google account an address is for", () => {
   assert.equal(accountIn("https://mail.google.com/mail/u/1/#inbox"), 1);
@@ -31,4 +31,12 @@ test("round trip: an address made for an account reads back as that account", ()
   for (const url of ["https://mail.google.com/mail/", "https://calendar.google.com/calendar/r", "https://docs.google.com/spreadsheets/d/x", "https://drive.google.com/"]) {
     for (const n of [0, 1, 4]) assert.equal(accountIn(withAccount(url, n)), n, `${url} ${n}`);
   }
+});
+
+test("only moving between Google's own apps in a Google pin's tab counts as choosing an account", () => {
+  const mail = "https://mail.google.com/mail/u/0/";
+  assert.equal(accountChosen(mail, "https://mail.google.com/mail/u/2/#inbox"), 2);
+  assert.equal(accountChosen(mail, "https://docs.google.com/document/d/x/edit?authuser=1"), 1);
+  for (const url of ["https://www.google.com/?authuser=7", "https://accounts.google.com/x?authuser=7", "https://sites.google.com/u/7/x", "https://mail.google.com.evil.example/mail/u/7/", "junk"]) assert.equal(accountChosen(mail, url), null, url);
+  assert.equal(accountChosen("https://evil.example/", "https://mail.google.com/mail/u/7/"), null, "another site's pin can't");
 });

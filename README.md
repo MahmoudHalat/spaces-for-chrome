@@ -1,6 +1,6 @@
 # Spaces
 
-A tab helper for Chrome on the Mac, for people who miss Arc. It floats over Chrome's own vertical tab list, or sits beside the window.
+A tab helper for Chrome on the Mac, for people who miss Arc. It sits beside Chrome's window and moves with it.
 
 - **Spaces** you swipe between. One swipe moves one space. Each space is an ordinary Chrome tab group.
 - **Pinned links and folders** that stay when the tab closes, Chrome quits or Chrome crashes. Favourites show in every space.
@@ -8,11 +8,11 @@ A tab helper for Chrome on the Mac, for people who miss Arc. It floats over Chro
 - **Sleep** for every idle tab with one click.
 - **Import from Arc**, and backups to a file.
 
-![Spaces floating over Chrome's tab list: favourites, pinned links and folders, open tabs, Claude's groups, and a row of spaces to swipe between](docs/images/floating.png)
+![Spaces beside a Chrome window: favourites, pinned links and folders, open tabs, Claude's groups, and a row of spaces to swipe between](docs/images/docked.png)
 
 ![Three panels: several pins chosen at once, importing from Arc, and settings](docs/images/panels.png)
 
-*Choose several rows at once, bring everything over from Arc, and set it up your way. All the spaces, sites and tabs in these pictures are made up.*
+*Choose several rows at once, bring everything over from Arc, and set it up your way. The spaces in these pictures are made up; the sites are real public pages.*
 
 ## Is it safe?
 
@@ -22,10 +22,10 @@ It can see tab titles and addresses, it makes no network requests of its own, an
 |---|---|
 | `tabs` | See, open, close and move tabs |
 | `tabGroups` | Each space is a tab group |
-| `storage` | Keep your spaces on this Mac |
+| `storage` | Keep your spaces, and the tabs from your last few sessions, on this Mac |
 | `favicon` | Show site icons that Chrome already has |
 
-It can't read or change what's on a page, and it has no analytics. Like any tab manager, it can open web addresses in tabs. It does that only for links you click, reopen or undo, and, if you choose to load site icons, for each site once in a minimised window. There are no packages and no build step: the files in [`extension/`](extension) are exactly what runs. `npm test` checks these rules on every file.
+It can't read or change what's on a page, and it has no analytics. Like any tab manager, it can open web addresses in tabs. It does that only for links you click, reopen or undo, and, if you choose to load site icons, for each site once in a minimised window. There are no packages and no build step: the files in [`extension/`](extension) are exactly what runs. `npm test` checks every file for the usual ways to break these rules. [SECURITY.md](SECURITY.md) lists exactly what is kept.
 
 ## Install
 
@@ -51,9 +51,9 @@ Set `CHROME_PATH` to test another Chrome, such as Beta, and `HEADFUL=1` to watch
 |---|---|
 | `extension/lib/` | Logic. `browser.js` is the only file that opens, closes or moves tabs |
 | `extension/ui/` | The interface |
-| `extension/background.js` | Places the docked window and records open tabs |
+| `extension/background.js` | Keeps Spaces beside Chrome, and records open tabs |
 
-Three things rely on behaviour that nobody promises to keep. Each is in one file, and the rest works without it: following Chrome while floating (`ui/windows.js`), Claude's marks in group names (`lib/claude.js`), and Arc's file format (`lib/arc.js`).
+Two things rely on behaviour that nobody promises to keep. Each is in one file, and the rest works without it: Claude's marks in group names (`lib/claude.js`) and Arc's file format (`lib/arc.js`).
 
 [MIT licence](LICENSE). See [SECURITY.md](SECURITY.md) to report a problem and [CONTRIBUTING.md](CONTRIBUTING.md) to help.
 

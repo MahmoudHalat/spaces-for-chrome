@@ -1,7 +1,7 @@
 // Pages that follow the fingers. They are moved straight from wheel events rather than by native scrolling:
 // native scrolling can't finish until macOS stops sending coasting movement, about a second after the fingers lift.
 import { swipeReader } from "../lib/swipe.js";
-import { calm, view, win } from "./dom.js";
+import { calm } from "./dom.js";
 
 /**
  * @param {{pages: () => Element[], onPosition: (at: number) => void, onArrive: (index: number) => void, onIdle: () => void}} hooks
@@ -10,7 +10,7 @@ import { calm, view, win } from "./dom.js";
 export function carousel({ pages, onPosition, onArrive, onIdle }) {
   let at = 0, goal = 0;            // where the pages are, and where they are heading (page numbers)
   let busy = false, frame = 0, held = null, stillTimer = 0, arriveTimer = 0;
-  const width = () => view.doc.body.clientWidth || 1;
+  const width = () => document.body.clientWidth || 1;
   const last = () => pages().length - 1;
   const clamp = (i) => Math.max(0, Math.min(last(), i));
   const reader = swipeReader(width);
@@ -25,7 +25,7 @@ export function carousel({ pages, onPosition, onArrive, onIdle }) {
   }
 
   function stop() {
-    if (frame) win().cancelAnimationFrame(frame);
+    if (frame) cancelAnimationFrame(frame);
     frame = 0;
   }
 
@@ -46,9 +46,9 @@ export function carousel({ pages, onPosition, onArrive, onIdle }) {
         return;
       }
       paint();
-      frame = win().requestAnimationFrame(step);
+      frame = requestAnimationFrame(step);
     };
-    frame = win().requestAnimationFrame(step);
+    frame = requestAnimationFrame(step);
   }
 
   function go(index, animate = true) {
@@ -71,7 +71,7 @@ export function carousel({ pages, onPosition, onArrive, onIdle }) {
     const move = reader.feed(event.timeStamp, event.deltaX, event.deltaY);
     if (!move) return;                 // too small to tell; if a drag is held, its timer will settle it
     if (move.scroll) {
-      if (held !== null) {             // he turned to scrolling halfway through a swipe
+      if (held !== null) {             // it turned into scrolling halfway through a swipe
         clearTimeout(stillTimer);
         held = null;
         go(goal);
@@ -113,12 +113,5 @@ export function carousel({ pages, onPosition, onArrive, onIdle }) {
     listen: (element) => element.addEventListener("wheel", wheel, { passive: false }),
     get busy() { return busy; },
     get goal() { return goal; },
-    /** The animation belongs to one window; start clean when the interface moves to another. */
-    reset() {
-      frame = 0;
-      busy = false;
-      held = null;
-      at = goal;
-    },
   };
 }

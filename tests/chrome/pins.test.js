@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { ready, startSites } from "./driver.js";
 const sites = await startSites();
 test.after(() => sites.stop());
-const rowNamed = (n) => `([...view.doc.querySelectorAll(".page")[app.state.spaces.indexOf(app.space)].querySelectorAll(".row")].find(r=>r.querySelector(".t").textContent===${JSON.stringify(n)}))`;
+const rowNamed = (n) => `([...document.querySelectorAll(".page")[app.state.spaces.indexOf(app.space)].querySelectorAll(".row")].find(r=>r.querySelector(".t").textContent===${JSON.stringify(n)}))`;
 const go = (n) => `(${rowNamed(n)}.querySelector(".go"))`;
 const x = (n, label) => `([...${rowNamed(n)}.querySelectorAll(".x")].find(b=>b.getAttribute("aria-label").startsWith(${JSON.stringify(label)})))`;
-const undo = `(view.doc.querySelector("#toast button"))`;
+const undo = `(document.querySelector("#toast button"))`;
 
 test("pinning, unpinning and choosing pins", async (t) => {
   const { chrome, helper: h } = await ready(sites); t.after(() => chrome.stop());
@@ -50,12 +50,12 @@ test("a page pinned in two spaces has a tab in each, and so does a favourite", a
   await h.click(go("Delta")); await h.idle(600);
   let s = await h.look();
   assert.deepEqual([s.space, s.activeIn, s.tabs], ["Work", "Work", 4]);
-  await h.click(`(view.doc.querySelector("#favs button"))`); await h.idle(600);
+  await h.click(`(document.querySelector("#favs button"))`); await h.idle(600);
   s = await h.look();
   assert.deepEqual([s.space, s.activeIn, s.tabs, s.favs[0]], ["Work", "Work", 5, "Mail*"], "opens its own tab here");
   await h.run(`app.carousel.go(1,false)`); await h.idle(400);
   assert.ok((await h.look()).open.some((n) => n.startsWith("mail")), "Home kept its own mail tab");
-  await h.click(`(view.doc.querySelector("#favs button"))`); await h.idle(500);
+  await h.click(`(document.querySelector("#favs button"))`); await h.idle(500);
   s = await h.look();
   assert.deepEqual([s.space, s.activeIn, s.tabs], ["Home", "Home", 5], "Home's favourite uses Home's own mail tab");
   assert.equal(await h.run(`chrome.tabs.query({}).then(async ts=>{const [g]=await chrome.tabGroups.query({title:"Work"});return ts.filter(t=>t.groupId===g.id&&t.url.includes("mail")).length})`), 1, "Work keeps its own");
@@ -84,7 +84,7 @@ test("folders: the open tab stays visible in a closed one, and the highlight lan
   await h.click(go("Clients")); await h.idle(700);
   let s = await h.look();
   assert.ok(s.pins.includes("Beta*") && !s.pins.some((n) => n.startsWith("Gamma")));
-  const off = () => h.run(`(()=>{const p=view.doc.querySelectorAll(".page")[0],a=p.querySelector(".pill:not(.soft):not(.marker)").getBoundingClientRect(),b=p.querySelector(".row.on").getBoundingClientRect();return Math.abs(a.top-b.top)+Math.abs(a.height-b.height)})()`);
+  const off = () => h.run(`(()=>{const p=document.querySelectorAll(".page")[0],a=p.querySelector(".pill:not(.soft):not(.marker)").getBoundingClientRect(),b=p.querySelector(".row.on").getBoundingClientRect();return Math.abs(a.top-b.top)+Math.abs(a.height-b.height)})()`);
   await h.idle(400);
   assert.ok((await off()) < 1.5, String(await off()));
   await h.click(go("Clients")); await h.idle(700);

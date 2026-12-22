@@ -1,9 +1,6 @@
-// Small helpers for building the page. The interface moves between the docked window and the floating one,
-// so everything looks up elements through `view.doc`, never through `document`.
-export const view = { doc: document };
-export const $ = (id) => view.doc.getElementById(id);
-export const win = () => view.doc.defaultView;
-export const calm = () => win().matchMedia("(prefers-reduced-motion: reduce)").matches;
+// Small helpers for building the page.
+export const $ = (id) => document.getElementById(id);
+export const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Makes an element. Text always goes in as text, so a page title can never become code. */
 export function el(tag, className = "", text = null, attributes = {}) {
@@ -17,7 +14,7 @@ export function el(tag, className = "", text = null, attributes = {}) {
 /** Describes a control so the same one can be found after a redraw replaced it. */
 export function describe(control) {
   const area = control?.closest?.("[id]");
-  if (!control || control === view.doc.body || !area) return null;
+  if (!control || control === document.body || !area) return null;
   if (control.id) return () => $(control.id);
   // A row is known by its key, because a page can change its title at any time.
   const row = control.closest("[data-key], [data-space]");
@@ -37,7 +34,6 @@ export function describe(control) {
 
 const PATHS = {
   search: "M10.500 17a6.500 6.500 0 1 0 0-13 6.500 6.500 0 0 0 0 13zM15.500 15.500L20 20",
-  float: "M8 8V5.500A1.500 1.500 0 0 1 9.500 4h9A1.500 1.500 0 0 1 20 5.500v9a1.500 1.500 0 0 1-1.500 1.500H16M5.500 8h9A1.500 1.500 0 0 1 16 9.500v9a1.500 1.500 0 0 1-1.500 1.500h-9A1.500 1.500 0 0 1 4 18.500v-9A1.500 1.500 0 0 1 5.500 8z",
   plus: "M12 5.500v13M5.500 12h13",
   moon: "M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z",
   sweep: "M5 12.500h14M5 7.500h14M5 17.500h7",

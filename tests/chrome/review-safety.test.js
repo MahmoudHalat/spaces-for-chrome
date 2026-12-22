@@ -6,9 +6,9 @@ import path from "node:path";
 import { launch, ready, sample, startSites, wait } from "./driver.js";
 const sites = await startSites();
 test.after(() => sites.stop());
-const page = `view.doc.querySelectorAll(".page")[app.state.spaces.indexOf(app.space)]`;
-const notices = (h) => h.run(`view.doc.getElementById("notices").textContent`);
-const reopen = `([...view.doc.querySelectorAll(".notice button")].find(b=>b.textContent==="Reopen"))`;
+const page = `document.querySelectorAll(".page")[app.state.spaces.indexOf(app.space)]`;
+const notices = (h) => h.run(`document.getElementById("notices").textContent`);
+const reopen = `([...document.querySelectorAll(".notice button")].find(b=>b.textContent==="Reopen"))`;
 const urls = (h) => h.run(`chrome.tabs.query({windowId:app.windowId}).then(ts=>ts.map(t=>t.pendingUrl||t.url))`);
 
 test("a tab that hasn't connected yet is never put to sleep, so its address survives", async (t) => {
@@ -17,7 +17,7 @@ test("a tab that hasn't connected yet is never put to sleep, so its address surv
   await h.run(`app.sleepIdle()`); await wait(500);
   assert.ok((await urls(h)).includes(sites.url("hang1")));
   h.run(`app.reopenTabs([{title:"Work",color:"cyan",tabs:[{url:${JSON.stringify(sites.url("hang2"))}},{url:${JSON.stringify(sites.url("two"))}}]}]).then(()=>1)`).catch(() => {});
-  await chrome.until("reopening", () => h.run(`/Reopened 2/.test(view.doc.getElementById("toast").textContent)`), 20_000);
+  await chrome.until("reopening", () => h.run(`/Reopened 2/.test(document.getElementById("toast").textContent)`), 20_000);
   assert.ok((await urls(h)).includes(sites.url("hang2")));
 });
 
@@ -35,7 +35,7 @@ test("an interrupted reopening, or an ignored offer, is offered again", { timeou
   const two = await launch({ profile: chrome.profile }); t.after(() => two.stop()); let k = await two.openHelper(); await k.idle(300);
   assert.match(await notices(k), /12 tabs/);
   await k.click(reopen); await two.until("some to open", async () => (await urls(k)).length >= 5);
-  await k.run(`app.windows.closeHelper()`).catch(() => {}); await wait(600);
+  await k.run(`app.close()`).catch(() => {}); await wait(600);
   k = await two.openHelper(); await k.idle(500);
   const left = Number((await notices(k)).match(/(\d+) tabs? from last time/)?.[1]);
   assert.ok(left > 0 && left < 12, `${left} left`);
@@ -46,8 +46,8 @@ test("an interrupted reopening, or an ignored offer, is offered again", { timeou
   assert.match(await notices(k), /12 tabs from last time/);
   await k.click(`(${reopen}.parentElement.lastElementChild)`); await k.idle(300);
   assert.doesNotMatch(await notices(k), /last time/);
-  await k.run(`view.doc.getElementById("gear").click()`); await k.run(`[...view.doc.querySelectorAll("#sheet button")].find(b=>b.textContent==="Reopen earlier tabs").click()`); await wait(400);
-  assert.match(await k.run(`view.doc.getElementById("sheet").textContent`), /12 tabs/, "and still in settings after dismissing");
+  await k.run(`document.getElementById("gear").click()`); await k.run(`[...document.querySelectorAll("#sheet button")].find(b=>b.textContent==="Reopen earlier tabs").click()`); await wait(400);
+  assert.match(await k.run(`document.getElementById("sheet").textContent`), /12 tabs/, "and still in settings after dismissing");
 });
 
 test("folding a folder and then deleting its space works; files are kept, not lost", async (t) => {
@@ -55,10 +55,10 @@ test("folding a folder and then deleting its space works; files are kept, not lo
   const file = path.join(chrome.profile, "note.html"); fs.writeFileSync(file, "<title>Note</title>");
   await h.run(`(async()=>{const x=await chrome.tabs.create({windowId:app.windowId,url:"file://${file}",active:false});await app.browser.put([x.id],app.space)})()`); await h.idle(300);
   await h.click(`([...${page}.querySelectorAll(".folder-row .go")][0])`);
-  await h.click(`(${page}.querySelector(".more"))`); await h.click(`([...view.doc.querySelectorAll("#menu button")].find(b=>b.textContent==="Delete space"))`); await wait(200);
-  const text = await h.run(`view.doc.getElementById("sheet").textContent`);
+  await h.click(`(${page}.querySelector(".more"))`); await h.click(`([...document.querySelectorAll("#menu button")].find(b=>b.textContent==="Delete space"))`); await wait(200);
+  const text = await h.run(`document.getElementById("sheet").textContent`);
   assert.match(text, /4 pinned links and 3 open tabs/); assert.match(text, /1 tab that can't be reopened/);
-  await h.click(`([...view.doc.querySelectorAll("#sheet button")].find(b=>b.textContent==="Delete"))`); await h.idle(900);
+  await h.click(`([...document.querySelectorAll("#sheet button")].find(b=>b.textContent==="Delete"))`); await h.idle(900);
   const s = await h.look();
   assert.deepEqual([s.spaces, s.space, s.activeIn], [["Home", "Play"], "Home", "Home"]);
   assert.ok((await urls(h)).some((u) => u.startsWith("file:")));
@@ -68,7 +68,7 @@ test("folding a folder and then deleting its space works; files are kept, not lo
 test("opening twice at once makes one helper, and odd ids or a full disk break nothing", async (t) => {
   const chrome = await launch(); t.after(() => chrome.stop());
   const state = sample(sites); state.spaces[0].id = "constructor"; state.currentId = "constructor"; state.spaces[1].id = "__proto__";
-  await chrome.worker(`chrome.storage.local.set(${JSON.stringify({ options: { place: "dock" }, adoptAsked: true, state })}).then(()=>1)`);
+  await chrome.worker(`chrome.storage.local.set(${JSON.stringify({ adoptAsked: true, state })}).then(()=>1)`);
   await chrome.worker(`(async()=>{const w=(await chrome.windows.getAll({windowTypes:["normal"]}))[0];await Promise.all([self.dock(w.id),self.dock(w.id),self.dock(w.id)])})()`);
   const h = await chrome.helper(); await h.idle(300);
   assert.equal(await chrome.worker(`chrome.windows.getAll({windowTypes:["popup"]}).then(w=>w.length)`), 1);

@@ -1,7 +1,7 @@
-// Preferences: how the helper looks and where it sits.
-const CHOICES = { look: ["auto", "light", "dark"], place: ["float", "dock"], side: ["left", "right"] };
+// Preferences: how the helper looks, and which side of Chrome it sits on.
+const CHOICES = { look: ["auto", "light", "dark"], side: ["left", "right"] };
 
-export const DEFAULTS = Object.freeze({ look: "auto", tint: 1, grain: 1, place: "float", side: "left", follow: true, openAtStart: true, onlyWithChrome: true });
+export const DEFAULTS = Object.freeze({ look: "auto", tint: 1, grain: 1, side: "left", follow: true, openAtStart: true });
 
 /** Fills gaps with defaults and drops anything unknown. */
 export function cleanOptions(value = {}) {

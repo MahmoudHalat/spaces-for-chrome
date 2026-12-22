@@ -1,20 +1,19 @@
 // The helper: holds what is saved, listens to Chrome, and redraws.
 import * as S from "./lib/state.js";
-import { Browser, addressOf, keyOf } from "./lib/browser.js";
-import { accountIn, withAccount } from "./lib/accounts.js";
+import { Browser, addressOf, keyOf, mayClose } from "./lib/browser.js";
+import { accountChosen, withAccount } from "./lib/accounts.js";
 import { covers, host, isSafe, same } from "./lib/links.js";
 import { countTabs, missing, nextOffer } from "./lib/sessions.js";
 import { cleanOptions } from "./lib/options.js";
-import { $, describe, el, iconButton, svg, view, win } from "./ui/dom.js";
+import { $, describe, el, iconButton, svg } from "./ui/dom.js";
 import { carousel } from "./ui/carousel.js";
 import { glide, makePage } from "./ui/motion.js";
 import { drawClaude, drawFavourites, drawHits, drawOthers, drawSpace } from "./ui/list.js";
 import { drawBar, fit, mark, watchBar } from "./ui/spacesbar.js";
 import { isDragging, watchDrags } from "./ui/drag.js";
 import { closeMenu, menuIsOpen, menuKeys } from "./ui/menu.js";
-import { closeSheet, HUES, importSheet, openSheetName, backUp, restoreSheet, settings, sheetIsOpen, watchChoosing } from "./ui/sheets.js";
+import { closeSheet, HUES, importSheet, openSheetName, backUp, restoreSheet, settings, sheetIsOpen } from "./ui/sheets.js";
 import { setTip, watchTips } from "./ui/tips.js";
-import { drawFloatButton, windows } from "./ui/windows.js";
 import { clearPicks, drawPicks, pick, picked, sweep } from "./ui/pick.js";
 
 const MONTH = 30 * 24 * 3600 * 1000;
@@ -27,7 +26,6 @@ const app = {
   options: null,
   browser: new Browser(windowId, () => app.state),
   carousel: null,
-  windows: null,
   iconPages: new Map(),   // site → a page on it whose icon Chrome has
   reordering: false,
 
@@ -44,7 +42,7 @@ const app = {
       await chrome.storage.local.set({ state: app.state });
     } catch {
       // Out of room. Spaces and pins matter more than the record of old tabs.
-      await chrome.storage.local.remove(["sessions", "seenHosts"]);
+      await chrome.storage.local.remove(["sessions", "iconPages"]);
       await chrome.storage.local.set({ state: app.state }).catch(() => app.toast("Couldn't save. Back up from Settings now, so nothing is lost."));
     }
   },
@@ -93,7 +91,7 @@ const app = {
     else app.carousel.sync(index);
   },
 
-  /** Import may drop the empty first space. Any tabs in its group move to the space he lands in. */
+  /** Import may drop the empty first space. Any tabs in its group move to the space shown next. */
   async finishImport(next) {
     const gone = app.state.spaces.filter((s) => !next.spaces.some((n) => n.id === s.id)).map((s) => app.browser.groupFor(s)?.id);
     const strays = app.browser.tabs.filter((t) => t.groupId !== -1 && gone.includes(t.groupId));
@@ -198,15 +196,15 @@ const app = {
     draw();
   },
 
-  /** Closes finished Claude groups. Tabs at a pinned address are kept and moved into the current space. */
+  /** Closes finished Claude groups. Tabs at a pinned address, or that couldn't be reopened, are kept and moved into the current space. */
   async closeClaude() {
     await app.browser.read(app.state.spaces);
     const pinned = Browser.pinnedUrls(app.state), done = app.browser.claudeGroups().filter((g) => g.status === "done");
     if (!done.length) return app.toast("No finished Claude groups");
-    const tabs = done.flatMap((g) => g.tabs), kept = tabs.filter((t) => pinned.some((url) => covers(url, addressOf(t))));
+    const tabs = done.flatMap((g) => g.tabs), kept = tabs.filter((t) => !mayClose(t) || pinned.some((url) => covers(url, addressOf(t))));
     await app.browser.put(kept.map((t) => t.id), app.space);
     const closed = await app.browser.close(tabs.filter((t) => !kept.includes(t)), app.space, app.state.spaces);
-    app.toast(`Closed ${plural(done.length, "group")}${kept.length ? `, kept ${kept.length} pinned` : ""}`, closed.length ? () => app.browser.reopen(closed, app.space, app.state.spaces) : null);
+    app.toast(`Closed ${plural(done.length, "group")}${kept.length ? `, kept ${plural(kept.length, "tab")}` : ""}`, closed.length ? () => app.browser.reopen(closed, app.space, app.state.spaces) : null);
     draw();
   },
 
@@ -376,31 +374,16 @@ const app = {
   widen(on) {
     wantWide = on;
     widening = widening.then(async () => {
-      if (wantWide === on && !(on && app.windows.floating)) await chrome.runtime.sendMessage({ type: "widen", on }).catch(() => {});
+      if (wantWide === on) await chrome.runtime.sendMessage({ type: "widen", on }).catch(() => {});
     });
   },
 
-  // ---- For the floating window
+  // ---- The window
 
   draw: () => draw(),
-  moved() {
-    drawTheme();
-    drawFloatButton(app);
-    fit(app);
-    syncCarousel();
-    if (openSheetName() === "settings") settings(app);
-    draw();
-  },
-  watchWindow(window) {
-    window.addEventListener("keydown", keys);
-    window.addEventListener("resize", resized);
-    window.addEventListener("blur", () => { closeMenu(); letGo(); });
-    window.document.addEventListener("pointerdown", (e) => { if (menuIsOpen() && !e.target.closest("#menu")) closeMenu(); }, true);
-    // While a button is down the list isn't redrawn: a redraw replaces the row under the pointer, and the click is lost.
-    window.document.addEventListener("pointerdown", () => { pressedAt = Date.now(); }, true);
-    window.addEventListener("pointerup", letGo, true);
-    window.addEventListener("pointercancel", letGo, true);
-  },
+  /** Puts Spaces tight against the chosen side of Chrome. */
+  lineUp: () => chrome.runtime.sendMessage({ type: "lineUp", side: app.options.side }).catch(() => {}),
+  close: () => chrome.runtime.sendMessage({ type: "close" }).catch(() => {}),
 };
 
 let undoLast = null, undoWhole = false, toastTimer = 0, wantWide = false, widening = Promise.resolve(), holdUntil = 0;
@@ -414,14 +397,14 @@ function letGo() {
 }
 let damaged = false, firstRun = false, adoptAsked = true, offer = { groups: [], seen: null }, reopening = false, dismissedBackup = false;
 const isBlank = (tab) => /^(chrome:\/\/(newtab|new-tab-page)|about:blank)/.test(addressOf(tab));
-let followUser = false, closedTab = null, arriving = Promise.resolve();   // closedTab: he closed the current tab, and whether it was in the current space
+let followUser = false, closedTab = null, arriving = Promise.resolve();   // closedTab: the user closed the current tab, and whether it was in the current space
 
 // ---- Moving between spaces
 
 /** Makes a space current and shows its tabs in Chrome. Runs one at a time; a space passed on the way is skipped. */
 let arrivals = 0;   // arrivals still on their way
 
-/** Puts the carousel on the current space, unless he has already swiped on and that arrival is still coming. */
+/** Puts the carousel on the current space, unless the user has already swiped on and that arrival is still coming. */
 function syncCarousel() {
   if (arrivals) return app.carousel.paint();
   app.carousel.sync(app.state.spaces.indexOf(app.space));
@@ -519,7 +502,7 @@ async function drawOnce() {
     return;
   }
   rememberIcons();
-  const active = view.doc.activeElement, focused = $("sheet").contains(active) || $("menu").contains(active) ? null : describe(active);
+  const active = document.activeElement, focused = $("sheet").contains(active) || $("menu").contains(active) ? null : describe(active);
   const elements = app.state.spaces.map((space) => {
     if (!pages.has(space.id)) pages.set(space.id, makePage(space.name));
     const page = pages.get(space.id);
@@ -535,20 +518,19 @@ async function drawOnce() {
   drawBar(app);
   drawNap();
   drawNotices();
-  drawFloatButton(app);
   drawSearch();
   drawPicks(app);
   syncCarousel();
-  if (focused && !view.doc.activeElement?.isConnected || view.doc.activeElement === view.doc.body) focused?.()?.focus({ preventScroll: true });
-  win().requestAnimationFrame(() => { for (const page of elements) glide(page); });
+  if (focused && !document.activeElement?.isConnected || document.activeElement === document.body) focused?.()?.focus({ preventScroll: true });
+  requestAnimationFrame(() => { for (const page of elements) glide(page); });
 }
 
-/** He picked a tab in Chrome itself: go to the space it's in. */
+/** The user picked a tab in Chrome itself: go to the space it's in. */
 async function followActiveTab() {
   followUser = false;
   const space = app.browser.spaceOfTab(app.browser.activeTab, app.state.spaces), closed = closedTab;
   closedTab = null;
-  // He closed the current tab and Chrome chose this one. Closing must never throw him into another space.
+  // The user closed the current tab and Chrome chose this one. Closing must never jump to another space.
   if (closed) {
     if (space !== app.space && (space || closed.inSpace)) await app.browser.showSpace(app.space, app.state.spaces);
     return;
@@ -560,34 +542,36 @@ async function followActiveTab() {
   await app.browser.foldOthers(app.browser.groupFor(space)?.id);
 }
 
+/** Notes a page that showed a pinned site's icon. Only for pinned sites, and never an address with a query, which may hold something private. */
 function rememberIcons() {
+  const links = S.allLinks(app.state), sites = new Set(links.map((l) => host(l.url)));
   let changed = false;
+  for (const site of app.iconPages.keys()) if (!sites.has(site)) changed = app.iconPages.delete(site);
   for (const tab of app.browser.tabs) {
-    if (!tab.favIconUrl || !isSafe(tab.url) || app.iconPages.get(host(tab.url))) continue;
+    if (!tab.favIconUrl || !isSafe(tab.url) || !sites.has(host(tab.url)) || app.iconPages.has(host(tab.url))) continue;
+    if (/\?|#.*=/.test(tab.url) && !links.some((l) => l.url === tab.url)) continue;
     app.iconPages.set(host(tab.url), tab.url);
     changed = true;
   }
   if (changed) saveIconPages();
 }
 
-const saveIconPages = () => chrome.storage.local.set({ iconPages: Object.fromEntries([...app.iconPages].slice(-2000)) }).catch(() => {});
+const saveIconPages = () => chrome.storage.local.set({ iconPages: Object.fromEntries(app.iconPages) }).catch(() => {});
 
 function drawTheme() {
   const { look, tint, grain } = app.options;
-  for (const doc of new Set([view.doc, document])) {
-    const root = doc.documentElement;
-    root.style.colorScheme = look === "auto" ? "light dark" : look;
-    root.style.setProperty("--tint", tint);
-    root.style.setProperty("--grain", grain);
-    doc.body.classList.toggle("blend", look !== "light");
-  }
+  const { style } = document.documentElement;
+  style.colorScheme = look === "auto" ? "light dark" : look;
+  style.setProperty("--tint", tint);
+  style.setProperty("--grain", grain);
+  document.body.classList.toggle("blend", look !== "light");
 }
 
 function onPosition(at) {
   const spaces = app.state.spaces, low = Math.max(0, Math.min(spaces.length - 1, Math.floor(at)));
   const from = HUES[spaces[low].color], to = HUES[(spaces[low + 1] ?? spaces[low]).color];
   const turn = ((to - from + 540) % 360) - 180;   // the short way round the colour wheel
-  view.doc.documentElement.style.setProperty("--hue", from + turn * Math.max(0, Math.min(1, at - low)));
+  document.documentElement.style.setProperty("--hue", from + turn * Math.max(0, Math.min(1, at - low)));
   mark(Math.max(0, Math.min(spaces.length - 1, Math.round(at))));
 }
 
@@ -616,10 +600,6 @@ function drawNotices() {
   const loose = app.browser.tabs.filter((t) => t.groupId === -1 && !t.pinned && isSafe(addressOf(t)));
   if (!adoptAsked && loose.length) add(`Put your ${plural(loose.length, "open tab")} in ${app.space.name}?`, "Move", () => { doneAsking(); app.browser.put(loose.map((t) => t.id), app.space).then(draw); }, doneAsking);
   if (firstRun) add("Coming from Arc?", "Import", () => importSheet(app), () => { firstRun = false; });
-  if (!app.windows.floating && app.options.place === "float") {
-    const why = app.windows.evicted ? "A pop-out took its place" : app.windows.leftChrome ? "Docked while you were in another app" : "Float over Chrome's tabs";
-    add(why, app.windows.evicted || app.windows.leftChrome ? "Float again" : "Float", () => app.windows.float());
-  }
   const since = app.state.lastBackupAt ?? app.state.createdAt;
   if (!dismissedBackup && Date.now() - since > MONTH) add("No backup in the last 30 days", "Back up", () => backUp(app), () => { dismissedBackup = true; });
   $("notices").replaceChildren(...list.slice(0, 2));
@@ -723,8 +703,8 @@ const commands = {
   "sleep-idle": () => app.sleepIdle(),
   "find-tab": async () => {
     closeSheet(app);
-    if (!app.windows.floating) await chrome.windows.update((await chrome.windows.getCurrent()).id, { focused: true }).catch(() => {});
-    win().focus();
+    await chrome.windows.update((await chrome.windows.getCurrent()).id, { focused: true }).catch(() => {});
+    window.focus();
     $("query").focus();
     $("query").select();
   },
@@ -750,7 +730,6 @@ async function start() {
     await app.save();
   }
   app.iconPages = new Map(Object.entries(saved.iconPages ?? {}).filter(([, page]) => isSafe(page)));
-  chrome.storage.local.remove("seenHosts");   // replaced by iconPages: those sites are simply loaded again
   adoptAsked = saved.adoptAsked ?? false;
   offer = nextOffer(saved.offer ?? offer, saved.sessions ?? [], session.sessionId);
   chrome.storage.local.set({ offer }).catch(() => {});
@@ -759,24 +738,27 @@ async function start() {
   app.carousel = carousel({
     pages: () => [...$("pages").children],
     onPosition,
-    // Choices belong to one space: they go when he swipes to another, not when the carousel settles where it was.
+    // Choices belong to one space: they go on a swipe to another, not when the carousel settles where it was.
     onArrive: (index) => { if (app.state.spaces[index] && app.state.spaces[index] !== app.space) { app.clearPicks(); arrive(index, true); } },
     onIdle: () => draw(),
   });
-  app.windows = windows(app);
-  watchChoosing(app);
-  document.title = "\u200b";   // the docked window's title bar stays clean
+  document.title = "\u200b";   // the window's title bar stays clean
 
   for (const id of ["home", "claude", "others", "foot", "find", "notices", "picked"]) app.carousel.listen($(id));
   const drags = watchDrags($("home"), drop, draw, (from, to) => { sweep(from, to); drawPicks(app); });
   watchBar(app);
-  watchTips(document);
-  app.watchWindow(window);
+  watchTips();
+  window.addEventListener("keydown", keys);
+  window.addEventListener("resize", resized);
+  window.addEventListener("blur", () => { closeMenu(); letGo(); });
+  document.addEventListener("pointerdown", (e) => { if (menuIsOpen() && !e.target.closest("#menu")) closeMenu(); }, true);
+  // While a button is down the list isn't redrawn: a redraw replaces the row under the pointer, and the click is lost.
+  document.addEventListener("pointerdown", () => { pressedAt = Date.now(); }, true);
+  window.addEventListener("pointerup", letGo, true);
+  window.addEventListener("pointercancel", letGo, true);
   window.addEventListener("keydown", (e) => { if (e.key === "Escape") drags.cancel(); }, true);
 
   $("find").prepend(svg("search"));
-  $("float").append(svg("float"));
-  $("float").addEventListener("click", (e) => { e.preventDefault(); app.windows.setPlace(app.windows.floating ? "dock" : "float"); });
   $("nap").prepend(svg("moon"));
   $("nap").addEventListener("click", () => app.sleepIdle());
   $("gear").append(svg("gear"));
@@ -799,7 +781,7 @@ async function start() {
     const step = { ArrowDown: 1, ArrowUp: -1 }[e.key], all = [...$("hits").querySelectorAll(".go")];
     if (!step) return;
     e.preventDefault();
-    (all[all.indexOf(view.doc.activeElement) + step] ?? $("query")).focus();
+    (all[all.indexOf(document.activeElement) + step] ?? $("query")).focus();
   });
 
   const soon = (() => { let queued = false; return () => { if (!queued) { queued = true; setTimeout(() => { queued = false; draw(); }, 16); } }; })();
@@ -807,10 +789,12 @@ async function start() {
   for (const event of ["onCreated", "onUpdated", "onRemoved", "onMoved"]) chrome.tabGroups[event].addListener(soon);
   chrome.tabs.onReplaced.addListener((added, removed) => app.browser.replaced(added, removed));
   chrome.tabs.onCreated.addListener((tab) => { if (tab.windowId === windowId && adoptAsked) app.browser.adopt(tab.id, () => app.space); });
-  // He switched Google account in a pin's tab: that space keeps that account from now on.
+  // The user switched Google account in a Google pin's tab: that space keeps that account from now on.
   chrome.tabs.onUpdated.addListener((id, change, tab) => {
-    const n = change.url && tab.windowId === windowId ? accountIn(change.url) : null;
-    if (n === null || !Object.values(app.browser.pinTabs).includes(id)) return;
+    if (!change.url || tab.windowId !== windowId) return;
+    const key = Object.keys(app.browser.pinTabs).find((k) => app.browser.pinTabs[k] === id);
+    const link = key && S.allLinks(app.state).find((l) => l.id === key.split("@")[0]), n = link ? accountChosen(link.url, change.url) : null;
+    if (n === null) return;
     const space = app.browser.spaceOfTab(tab, app.state.spaces);
     if (!space || (space.google ?? 0) === n) return;
     const was = space.google ?? null;
@@ -830,7 +814,7 @@ async function start() {
     left(id, info.windowId);
     app.browser.closed(id);
   });
-  // He dragged the current tab into another space's group: go there with it.
+  // The user dragged the current tab into another space's group: go there with it.
   chrome.tabs.onUpdated.addListener((_id, change, tab) => {
     if (change.groupId === undefined || !tab.active || tab.windowId !== windowId || app.browser.justMoved) return;
     followUser = true;
@@ -853,5 +837,5 @@ async function start() {
   document.documentElement.dataset.ready = "true";
 }
 
-Object.assign(window, { app, view });   // for the tests, and for trying things in the console
+Object.assign(window, { app });   // for the tests, and for trying things in the console
 await start();

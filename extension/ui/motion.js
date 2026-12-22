@@ -1,6 +1,6 @@
 // The highlights on a page of rows: one slides to the open tab, a softer one follows the mouse,
 // and a small marker slides along the folder line.
-import { calm, el, view, win } from "./dom.js";
+import { calm, el } from "./dom.js";
 
 const parts = new WeakMap();   // page → {current, hover, marker, key}
 
@@ -62,7 +62,7 @@ export function ride(page, ms) {
   const end = performance.now() + ms;
   const step = () => {
     glide(page, true);
-    if (performance.now() < end) win().requestAnimationFrame(step);
+    if (performance.now() < end) requestAnimationFrame(step);
   };
   step();
 }
@@ -74,7 +74,7 @@ function stick(page) {
   const box = bar.getBoundingClientRect(), stuck = page.scrollTop > 0 && box.top <= page.getBoundingClientRect().top + 1;
   bar.classList.toggle("stuck", stuck);
   if (!stuck) return;
-  const reach = Number(getComputedStyle(view.doc.body).getPropertyValue("--reach")) || 340;
+  const reach = Number(getComputedStyle(document.body).getPropertyValue("--reach")) || 340;
   bar.style.setProperty("--from", `${Math.min(100, (box.top / reach) * 100)}%`);
   bar.style.setProperty("--to", `${Math.min(100, (box.bottom / reach) * 100)}%`);
 }

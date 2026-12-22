@@ -59,7 +59,7 @@ body::before {
   mask-image: linear-gradient(transparent, #000 120px);
   pointer-events: none;
 }
-/* The window's title bar is drawn by Chrome (floating) or macOS (docked) and can't be changed. So in dark
+/* The window's title bar is drawn by macOS and can't be changed. So in dark
    mode the page starts in the colour of its lower edge and fades into the space's colour, hiding the seam. */
 @media (prefers-color-scheme: dark) {
   body.blend {
@@ -68,9 +68,6 @@ body::before {
     --reach: 190;
     background: linear-gradient(var(--top) 10px, var(--high) 190px, var(--base) 500px);
   }
-  /* Chrome caps a floating window at 80% of the screen's height, so Chrome's own list shows below it.
-     The bottom fades into that list's grey, so the two read as one. */
-  body.blend.floating { --top: #202124; background: linear-gradient(var(--top) 10px, var(--high) 190px, var(--base) 500px, var(--base) calc(100% - 150px), #2b2b2b); }
 }
 
 button, input { font: inherit; letter-spacing: inherit; color: inherit; background: none; border: 0; padding: 0; }
@@ -89,8 +86,6 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round
 #find svg { flex: none; width: 15px; height: 15px; }
 #query { flex: 1; min-width: 0; outline: 0; color: var(--text); }
 #query::placeholder { color: var(--quiet); opacity: 1; }
-#float { display: grid; flex: none; place-items: center; width: 24px; height: 24px; margin-right: -5px; border-radius: 6px; }
-#float:hover { background: var(--fill-2); color: var(--text); }
 #hits { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; }
 .section { padding: 9px 9px 3px; font-size: 12px; color: var(--quiet); }
 .none { padding: 12px 9px; line-height: 1.45; color: var(--quiet); }
@@ -258,7 +253,6 @@ body:has(> #sheet:not([hidden])) #toast { position: absolute; top: 6px; right: 8
 .set { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 30px; margin-top: 4px; }
 .set.sub { padding-left: 14px; }
 .set small { display: block; font-size: 11.5px; color: var(--quiet); }
-.caption { margin-top: 8px; }
 .choice { display: flex; padding: 2px; border-radius: 8px; background: var(--fill-2); }
 .choice button { padding: 4px 8px; border-radius: 6px; font-size: 12px; color: var(--quiet); }
 .choice button:hover { color: var(--text); }
@@ -327,8 +321,6 @@ details p { font-size: 11.5px; overflow-wrap: anywhere; color: var(--quiet); }
 .drop-into { background: var(--fill-2) !important; box-shadow: inset 0 0 0 1.5px var(--accent) !important; }
 body.dragging { cursor: grabbing; }
 
-.away { margin: auto; padding: 0 14px; text-align: center; line-height: 1.5; color: var(--quiet); }
-
 /* ---- Very narrow: icons only */
 @media (max-width: 150px) {
   .go > .t, .n, .head > span, .bar h2, .name, #query, .notice span { display: none; }
@@ -357,7 +349,6 @@ body.dragging { cursor: grabbing; }
 
 /* ---- Settings: a short list up front, the rest under "More" */
 #sheet .set:first-of-type { margin-top: 2px; }
-#sheet .caption { margin: 12px 0 0; }
 .list { margin: 12px 0 4px; border-radius: 9px; overflow: hidden; background: light-dark(oklch(0 0 0 / .04), oklch(1 0 0 / .05)); }
 .list button { display: flex; align-items: center; width: 100%; height: 34px; padding: 0 10px; text-align: left; }
 .list button + button { border-top: 1px solid light-dark(oklch(0 0 0 / .07), oklch(1 0 0 / .07)); }

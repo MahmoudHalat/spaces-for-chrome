@@ -10,4 +10,4 @@ Thanks for helping. A few things keep Spaces safe and easy to trust:
 
 Open an issue before starting anything large, so we can agree on the approach first.
 
-To remake the README's pictures on a Mac: `node tools/screenshots.mjs`, then `python3 tools/compose.py <folder it prints> docs/images` (needs Pillow). It uses made-up sites and spaces, and opens a visible Chrome for about a minute.
+To remake the README's pictures on a Mac: `node tools/screenshots.mjs`, then `python3 tools/compose.py <folder it prints> docs/images` (needs Pillow). It uses real public sites and made-up spaces, and opens a visible Chrome for about a minute.

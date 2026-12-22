@@ -1,5 +1,5 @@
 // Dragging rows: pins, folders, favourites and open tabs.
-import { $, el, view } from "./dom.js";
+import { $, el } from "./dom.js";
 import { hideTip } from "./tips.js";
 
 let dragging = false;
@@ -10,7 +10,7 @@ export const isDragging = () => dragging;
  * @returns {null | {area: "pins"|"favourites"|"open"|"space", ...}}
  */
 function targetAt(x, y, source) {
-  const under = view.doc.elementFromPoint(x, y);
+  const under = document.elementFromPoint(x, y);
   if (!under) return null;
   const space = under.closest("[data-space]");
   if (space) return { area: "space", spaceId: space.dataset.space, element: space, into: true };
@@ -46,7 +46,7 @@ function targetAt(x, y, source) {
 
 function mark(target) {
   const line = $("drop");
-  for (const e of view.doc.querySelectorAll(".drop-into")) e.classList.remove("drop-into");
+  for (const e of document.querySelectorAll(".drop-into")) e.classList.remove("drop-into");
   line.hidden = !target || target.into;
   if (!target) return;
   if (target.into) {
@@ -77,16 +77,16 @@ export function watchDrags(element, onDrop, onEnd, onSweep) {
     hideTip();
     ghost = el("div", "ghost");
     ghost.append(from.querySelector(".ic, svg")?.cloneNode(true) ?? "", el("span", "t", from.querySelector(".t")?.textContent ?? ""));
-    view.doc.body.append(ghost);
+    document.body.append(ghost);
     from.classList.add("lifted");
-    view.doc.body.classList.add("dragging");
+    document.body.classList.add("dragging");
   }
   function finish(drop) {
     clearInterval(scroller);
     if (dragging && drop) aim();
     ghost?.remove();
     from?.classList.remove("lifted");
-    view.doc.body.classList.remove("dragging");
+    document.body.classList.remove("dragging");
     mark(null);
     const was = dragging, s = source, t = target;
     dragging = false;
@@ -94,9 +94,8 @@ export function watchDrags(element, onDrop, onEnd, onSweep) {
     if (!was) return;
     // The click that follows a drag isn't a click.
     const swallow = (e) => { e.stopPropagation(); e.preventDefault(); };
-    const doc = view.doc;
-    doc.addEventListener("click", swallow, { capture: true, once: true });
-    setTimeout(() => doc.removeEventListener("click", swallow, { capture: true }), 50);
+    document.addEventListener("click", swallow, { capture: true, once: true });
+    setTimeout(() => document.removeEventListener("click", swallow, { capture: true }), 50);
     if (drop && t) onDrop(s, t);
     onEnd();
   }
@@ -115,7 +114,7 @@ export function watchDrags(element, onDrop, onEnd, onSweep) {
   });
   element.addEventListener("pointermove", (event) => {
     if (sweeping && event.pointerId === sweeping.pointer) {
-      const over = view.doc.elementFromPoint(event.clientX, event.clientY)?.closest("[data-node], [data-tab]");
+      const over = document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-node], [data-tab]");
       if (!over || over === (sweeping.last ?? sweeping.from)) return;
       if (!sweeping.last) element.setPointerCapture(event.pointerId);
       onSweep(sweeping.from, (sweeping.last = over));
@@ -140,9 +139,9 @@ export function watchDrags(element, onDrop, onEnd, onSweep) {
     if (sweeping) {
       // After a sweep, the click that follows isn't a click.
       if (sweeping.last) {
-        const swallow = (e) => { e.stopPropagation(); e.preventDefault(); }, doc = view.doc;
-        doc.addEventListener("click", swallow, { capture: true, once: true });
-        setTimeout(() => doc.removeEventListener("click", swallow, { capture: true }), 50);
+        const swallow = (e) => { e.stopPropagation(); e.preventDefault(); };
+        document.addEventListener("click", swallow, { capture: true, once: true });
+        setTimeout(() => document.removeEventListener("click", swallow, { capture: true }), 50);
       }
       return void (sweeping = null);
     }

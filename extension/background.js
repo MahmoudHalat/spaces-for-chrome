@@ -9,12 +9,8 @@ const MIN_HEIGHT = 240, ROOMY = 200, SHEET_WIDTH = 250;   // a sheet doesn't fit
 const getHelper = async () => (await chrome.storage.session.get("helper")).helper ?? null;   // {windowId, popupId}
 const getOptions = async () => cleanOptions((await chrome.storage.local.get("options")).options);
 const getDocked = async () => ({ ...DOCKED, ...(await chrome.storage.local.get("placement")).placement?.docked });
-const isTucked = async () => Boolean((await chrome.storage.session.get("tucked")).tucked);   // hidden behind Chrome while floating
 const isWide = async () => Boolean((await chrome.storage.session.get("wide")).wide);   // widened while a sheet is open
-async function saveDocked(docked) {
-  const { placement } = await chrome.storage.local.get("placement");
-  await chrome.storage.local.set({ placement: { ...placement, docked } });
-}
+const saveDocked = (docked) => chrome.storage.local.set({ placement: { docked } });
 
 // ---- The docked helper
 
@@ -23,11 +19,6 @@ const settled = (w) => w.state !== "minimized" && w.state !== "fullscreen";
 
 async function place(popupId, main) {
   const { dx, dy, width: usual, dHeight } = await getDocked(), width = (await isWide()) ? Math.max(usual, SHEET_WIDTH) : usual;
-  if (await isTucked()) {
-    // While floating, the docked window waits behind Chrome's, out of sight, and moves with it.
-    quietUntil = Date.now() + 700;
-    return chrome.windows.update(popupId, { left: main.left + 40, top: main.top + 60, width, height: Math.max(MIN_HEIGHT, main.height - 120) }).catch(() => {});
-  }
   const height = Math.max(MIN_HEIGHT, main.height + dHeight);
   quietUntil = Date.now() + 700;
   try {
@@ -73,8 +64,7 @@ async function dockNow(windowId) {
   if (open) {
     const popup = await chrome.windows.get(open.popupId).catch(() => null);
     if (popup && open.windowId === windowId) {
-      // Tucked behind Chrome means it is floating; leave that alone.
-      if (!(await isTucked())) await chrome.windows.update(popup.id, { focused: true }).catch(() => {});
+      await chrome.windows.update(popup.id, { focused: true }).catch(() => {});
       return;
     }
     if (popup) await chrome.windows.remove(popup.id).catch(() => {});
@@ -88,7 +78,7 @@ async function dockNow(windowId) {
   }
   quietUntil = Date.now() + 1500;
   const popup = await chrome.windows.create({ type: "popup", url: `helper.html?window=${windowId}`, focused: false, width, height: Math.max(MIN_HEIGHT, main.height) });
-  await chrome.storage.session.set({ helper: { windowId, popupId: popup.id }, wide: false, tucked: false });
+  await chrome.storage.session.set({ helper: { windowId, popupId: popup.id }, wide: false });
   if (settled(main)) await place(popup.id, main);
 }
 
@@ -104,25 +94,6 @@ async function lineUp(side) {
     await chrome.windows.update(main.id, { left: width, width: Math.max(500, main.width - (width - main.left)) }).catch(() => {});
   }
   await place(popup.id, await chrome.windows.get(main.id));
-}
-
-async function placeAgain() {
-  const helper = await getHelper();
-  if (!helper) return;
-  const main = await chrome.windows.get(helper.windowId);
-  if (settled(main)) await place(helper.popupId, main);
-}
-
-/** Hides the docked window behind Chrome's while floating, or puts it back beside Chrome. */
-async function tuck(on) {
-  const helper = await getHelper();
-  if (!helper) return;
-  await chrome.storage.session.set({ tucked: on });
-  const main = await chrome.windows.get(helper.windowId).catch(() => null);
-  if (!main) return;
-  await chrome.windows.update(helper.popupId, { state: "normal" }).catch(() => {});
-  if (settled(main)) await place(helper.popupId, main);
-  if (on) await chrome.windows.update(main.id, { focused: true }).catch(() => {});
 }
 
 /** Gives a sheet room to be read, and takes it back afterwards. */
@@ -146,9 +117,9 @@ chrome.windows.onBoundsChanged.addListener(async (w) => {
     const main = await chrome.windows.get(helper.windowId).catch(() => null);
     if (!main || !settled(main)) return;
     await saveDocked({ dx: w.left - main.left, dy: w.top - main.top, width: (await isWide()) ? (await getDocked()).width : w.width, dHeight: w.height - main.height });
-    // He put Spaces over Chrome: once he lets go, Chrome makes room.
+    // Spaces was dropped over Chrome: once it's let go, Chrome makes room.
     clearTimeout(roomLater);
-    roomLater = setTimeout(async () => { if (!(await isTucked()) && !(await isWide())) await makeRoom(w.id, await chrome.windows.get(main.id)); }, 500);
+    roomLater = setTimeout(async () => { if (!(await isWide())) await makeRoom(w.id, await chrome.windows.get(main.id)); }, 500);
   }
 });
 
@@ -174,9 +145,6 @@ chrome.commands.onCommand.addListener(async (_command, tab) => {
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (sender.id !== chrome.runtime.id) return;
   const work = {
-    quiet: async () => { quietUntil = Date.now() + 1200; },
-    place: placeAgain,
-    tuck: () => tuck(Boolean(message.on)),
     widen: () => widen(Boolean(message.on)),
     lineUp: () => lineUp(message.side === "right" ? "right" : "left"),
     close: async () => { const helper = await getHelper(); if (helper) await chrome.windows.remove(helper.popupId).catch(() => {}); },
