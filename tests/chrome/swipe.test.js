@@ -47,7 +47,7 @@ test("tabs changing mid-swipe don't interrupt it; colour blends; reduced motion 
   const hue = () => h.run(`Number(view.doc.documentElement.style.getPropertyValue("--hue"))`);
   const from = await hue();
   const swipe = h.swipe(events(Array(25).fill(3)));
-  await wait(200);
+  await new Promise((done) => setTimeout(done, 200));   // mid-swipe on purpose: not stretched on slow machines
   await h.run(`chrome.tabs.create({windowId:app.windowId,url:${JSON.stringify(sites.url("mid"))},active:false}).then(()=>1)`);
   const mid = await hue();
   assert.ok(mid > from && mid < 265, `${from} → ${mid}`);
