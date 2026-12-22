@@ -314,7 +314,7 @@ const app = {
 
   async moveSpace(id, index) {
     if (!app.change((s) => S.moveSpace(s, id, index))) return;
-    app.carousel.sync(app.state.spaces.indexOf(app.space));
+    syncCarousel();
     await app.browser.applyOrder(app.state.spaces);
     await draw();
   },
@@ -335,7 +335,7 @@ const app = {
     const closed = await app.browser.close(tabs.filter((t) => isSafe(addressOf(t)) || isBlank(t)), app.space, app.state.spaces);
     app.state = { ...next, currentId: app.state.currentId };
     await app.save();
-    app.carousel.sync(app.state.spaces.indexOf(app.space));
+    syncCarousel();
     app.toast(`Deleted ${space.name}`, async () => {
       app.change((s) => S.putBackSpace(s, space, index));
       await app.browser.reopen(closed, app.space, app.state.spaces);
@@ -387,7 +387,7 @@ const app = {
     drawTheme();
     drawFloatButton(app);
     fit(app);
-    app.carousel.sync(app.state.spaces.indexOf(app.space));
+    syncCarousel();
     if (openSheetName() === "settings") settings(app);
     draw();
   },
@@ -407,6 +407,14 @@ let followUser = false, closedTab = null, arriving = Promise.resolve();   // clo
 // ---- Moving between spaces
 
 /** Makes a space current and shows its tabs in Chrome. Runs one at a time; a space passed on the way is skipped. */
+let arrivals = 0;   // arrivals still on their way
+
+/** Puts the carousel on the current space, unless he has already swiped on and that arrival is still coming. */
+function syncCarousel() {
+  if (arrivals) return app.carousel.paint();
+  app.carousel.sync(app.state.spaces.indexOf(app.space));
+}
+
 function arrive(index, animate = false) {
   const space = app.state.spaces[index];
   if (!space) return arriving;
@@ -414,6 +422,7 @@ function arrive(index, animate = false) {
     app.carousel.go(index, animate);   // calls back here once it gets there
     return arriving;
   }
+  arrivals++;
   arriving = arriving.catch(() => {}).then(async () => {
     if (app.state.spaces[app.carousel.goal] !== space && app.state.spaces.includes(space)) return;
     if (!app.state.spaces.some((s) => s.id === space.id)) return;
@@ -422,6 +431,8 @@ function arrive(index, animate = false) {
     if (openSheetName() === "settings") settings(app);
     await app.browser.showSpace(app.space, app.state.spaces);
     await draw();
+  }).finally(() => {
+    if (--arrivals === 0 && app.state.spaces[app.carousel.goal] !== app.space) syncCarousel();
   });
   return arriving;
 }
@@ -515,7 +526,7 @@ async function drawOnce() {
   drawFloatButton(app);
   drawSearch();
   drawPicks(app);
-  app.carousel.sync(app.state.spaces.indexOf(app.space));
+  syncCarousel();
   if (focused && !view.doc.activeElement?.isConnected || view.doc.activeElement === view.doc.body) focused?.()?.focus({ preventScroll: true });
   win().requestAnimationFrame(() => { for (const page of elements) glide(page); });
 }

@@ -30,6 +30,12 @@ test("every single swipe moves exactly one space, smoothly", async (t) => {
   }
   await h.swipe([...events(flick.slice(0, 14), -1), ...events(flick.slice(0, 14), -1, 260)]); await h.idle(300);
   assert.equal(await at(), "Work", "two quick ones are two");
+  // Chrome can be slow to show a space's tabs (many tabs, a busy Mac): the first arrival's redraw mustn't pull the second swipe back.
+  await h.run(`(()=>{const show=app.browser.showSpace.bind(app.browser);app.browser.showSpace=async(...a)=>{await new Promise(r=>setTimeout(r,700));return show(...a)}})()`);
+  await h.swipe([...events(flick.slice(0, 14)), ...events(flick.slice(0, 14), 1, 260)]); await h.idle(1800);
+  assert.equal(await at(), "Play", "two quick ones are two, even when Chrome is slow to show each space");
+  await h.swipe([...events(flick.slice(0, 14), -1), ...events(flick.slice(0, 14), -1, 260)]); await h.idle(1800);
+  assert.equal(await at(), "Work", "and back");
   await h.swipe(Array.from({ length: 20 }, (_, i) => [i * 14, 1, 30])); await h.idle(200);
   assert.equal(await at(), "Work", "scrolling up and down does nothing");
   await h.swipe(events(flick), "foot"); await h.idle(300);

@@ -57,9 +57,11 @@ function button(label, run, className = "wide") {
   return b;
 }
 
-function choice(label, options, chosen, run) {
-  const line = el("div", "set"), group = el("div", "choice", null, { role: "group", "aria-label": label });
-  line.append(el("span", "", label), group);
+/** A row of options. `wide`: no label beside it, the options share the sheet's whole width. */
+function choice(label, options, chosen, run, wide = false) {
+  const line = el("div", wide ? "set wide-choice" : "set"), group = el("div", "choice", null, { role: "group", "aria-label": label });
+  if (wide) line.append(group);
+  else line.append(el("span", "", label), group);
   for (const [value, text] of options) {
     const b = button(text, () => {
       for (const other of group.children) other.setAttribute("aria-pressed", other === b);
@@ -154,11 +156,13 @@ export function settings(app) {
     button("Close Spaces", () => app.windows.closeHelper(), "wide quiet"),
   );
   openSheet(app, "settings", "Settings", [
-    choice("Look", [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]], o.look, (look) => set({ look })),
-    el("div", "caption", `${app.space.icon} ${app.space.name}'s colour`),
+    el("h2", "section", "Appearance"),
+    choice("Look", [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]], o.look, (look) => set({ look }), true),
+    el("div", "space-colour", `${app.space.icon}  ${app.space.name}`),
     swatches(`Colour of ${app.space.name}`, app.space.color, (color) => app.change((s) => editSpace(s, app.space.id, { color }))),
-    choice("Place", [["float", "Floating"], ["dock", "Docked"]], app.windows.floating ? "float" : "dock", (place) => app.windows.setPlace(place)),
-    choice("Side", [["left", "Left"], ["right", "Right"]], o.side, (side) => { set({ side }); app.windows.lineUp(); }),
+    el("h2", "section", "Window"),
+    choice("Place", [["float", "Floating"], ["dock", "Docked"]], app.windows.floating ? "float" : "dock", (place) => app.windows.setPlace(place), true),
+    choice("Side", [["left", "Left side"], ["right", "Right side"]], o.side, (side) => { set({ side }); app.windows.lineUp(); }, true),
     list([["New space", () => spaceEditor(app, null, again)], ["Import from Arc", () => importSheet(app)]]),
     more,
   ]);

@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test tests/unit/*.test.js",
-    "test:chrome": "node --test --test-concurrency=4 --test-timeout=45000 tests/chrome/*.test.js"
+    "test:chrome": "node --test --test-concurrency=2 --test-timeout=45000 tests/chrome/*.test.js"
   },
   "engines": { "node": ">=22" }
 }

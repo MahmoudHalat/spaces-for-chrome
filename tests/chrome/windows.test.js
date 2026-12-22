@@ -19,7 +19,7 @@ test("docked: beside Chrome, follows it, remembers his size and place", async (t
   assert.deepEqual([w.docked.x, w.docked.y, w.docked.w], [160, 140, 180]);
   await h.click("#gear"); await wait(500);
   assert.ok((await h.run(`innerWidth`)) >= 240, "widens for settings");
-  await h.click(`([...view.doc.querySelectorAll("#sheet .choice button")].find(b=>b.textContent==="Right"))`); await wait(700);
+  await h.click(`([...view.doc.querySelectorAll("#sheet .choice button")].find(b=>b.textContent==="Right side"))`); await wait(700);
   w = await wins(h);
   assert.equal(w.docked.x, w.main.x + w.main.w);
   await h.key("Escape"); await wait(400);
