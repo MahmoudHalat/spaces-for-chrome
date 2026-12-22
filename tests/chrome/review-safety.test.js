@@ -28,10 +28,11 @@ test("a page that keeps changing its title doesn't stop tabs being recorded", as
   assert.ok(await chrome.worker(`chrome.storage.local.get("sessions").then(x=>JSON.stringify(x.sessions[0]).includes("during"))`));
 });
 
-test("an interrupted reopening, or an ignored offer, is offered again", async (t) => {
-  const names = Array.from({ length: 12 }, (_, i) => `s${i}`), { chrome } = await ready(sites, { tabs: [["Work", "cyan", names]] });
+// Three Chrome starts in one test: about 40 seconds on GitHub's machines, so it gets more than the usual 45.
+test("an interrupted reopening, or an ignored offer, is offered again", { timeout: 120_000 }, async (t) => {
+  const names = Array.from({ length: 12 }, (_, i) => `s${i}`), { chrome } = await ready(sites, { tabs: [["Work", "cyan", names]] }); t.after(() => chrome.stop());
   await wait(2400); await chrome.crash(); await wait(300);
-  const two = await launch({ profile: chrome.profile }); let k = await two.openHelper(); await k.idle(300);
+  const two = await launch({ profile: chrome.profile }); t.after(() => two.stop()); let k = await two.openHelper(); await k.idle(300);
   assert.match(await notices(k), /12 tabs/);
   await k.click(reopen); await two.until("some to open", async () => (await urls(k)).length >= 5);
   await k.run(`app.windows.closeHelper()`).catch(() => {}); await wait(600);
