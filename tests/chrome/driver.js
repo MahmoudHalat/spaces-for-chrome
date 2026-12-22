@@ -126,7 +126,8 @@ export async function launch({ profile = fs.mkdtempSync(path.join(os.tmpdir(), "
         },
         type: (text) => send("Input.insertText", { text }, session),
         /** Plays trackpad movement, [ms, dx, dy] each, on the helper wherever it is. */
-        swipe: (events, on = "home") => h(`(async()=>{const e=${JSON.stringify(events)},el=()=>${"view"}.doc.getElementById(${JSON.stringify(on)}),W=view.doc.defaultView,gaps=[];let last=0,go=true;const tick=n=>{if(last)gaps.push(n-last);last=n;if(go)W.requestAnimationFrame(tick)};W.requestAnimationFrame(tick);await Promise.all(e.map(([t,x,y])=>new Promise(r=>setTimeout(()=>{el().dispatchEvent(new W.WheelEvent("wheel",{deltaX:x,deltaY:y,bubbles:true,cancelable:true}));r()},t))));await new Promise(r=>setTimeout(r,600));go=false;return Math.round(Math.max(...gaps))})()`),
+        // Each event is stamped with its planned time, as a trackpad's hardware time would be, so late timers on a slow machine don't change the gesture.
+        swipe: (events, on = "home") => h(`(async()=>{const e=${JSON.stringify(events)},el=()=>${"view"}.doc.getElementById(${JSON.stringify(on)}),W=view.doc.defaultView,gaps=[];let last=0,go=true;const tick=n=>{if(last)gaps.push(n-last);last=n;if(go)W.requestAnimationFrame(tick)};W.requestAnimationFrame(tick);const t0=W.performance.now();await Promise.all(e.map(([t,x,y])=>new Promise(r=>setTimeout(()=>{const w=new W.WheelEvent("wheel",{deltaX:x,deltaY:y,bubbles:true,cancelable:true});Object.defineProperty(w,"timeStamp",{value:t0+t});el().dispatchEvent(w);r()},t))));await new Promise(r=>setTimeout(r,600));go=false;return Math.round(Math.max(...gaps))})()`),
         /** Puts a file into a file field, as if chosen in the dialog. */
         async upload(selector, file) {
           const { result } = await send("Runtime.evaluate", { expression: `view.doc.querySelector(${JSON.stringify(selector)})` }, session);
