@@ -44,7 +44,7 @@ test("closing a tab in Chrome never throws you into another space", async (t) =>
   assert.deepEqual([s.space, s.activeIn], ["Home", "Home"]);
 });
 
-test("after a restart, browsing on in a pin's tab keeps it that pin's tab, and a favourite finds its own", async (t) => {
+test("after a restart, browsing on in a pin's tab keeps it that pin's tab, and each space's favourite has its own", async (t) => {
   const { chrome, helper: h } = await ready(sites); t.after(() => chrome.stop());
   await h.click(go("Beta")); await h.idle(500);
   await h.click(`(view.doc.querySelector("#favs button"))`); await h.idle(500);
@@ -56,11 +56,11 @@ test("after a restart, browsing on in a pin's tab keeps it that pin's tab, and a
   await k.run(`chrome.tabs.query({}).then(ts=>chrome.tabs.update(ts.find(t=>t.url.includes("beta")).id,{url:${JSON.stringify(sites.url("far", "away"))}})).then(()=>1)`); await k.idle(500);
   await k.click(`(view.doc.querySelector("#favs button"))`); await k.idle(500);
   let s = await k.look();
-  assert.deepEqual([s.space, s.activeIn, s.tabs], ["Home", "Home", n], "the favourite brought its own tab");
+  assert.deepEqual([s.space, s.activeIn, s.tabs], ["Home", "Home", n + 1], "Home gets its own favourite tab; Work keeps its own");
   await k.run(`app.carousel.go(0,false)`); await k.idle(400);
   await k.click(go("Beta")); await k.idle(500);
   s = await k.look();
-  assert.ok(s.url.includes("far") && s.tabs === n, s.url);
+  assert.ok(s.url.includes("far") && s.tabs === n + 1, `${s.url} ${s.tabs}`);
 });
 
 test("clicking Close twice doesn't unpin", async (t) => {
@@ -100,7 +100,7 @@ test("settings from an 86 px helper are readable, and the width comes back", asy
   const width = () => h.run(`innerWidth`), gap = () => h.run(`(async()=>{const o=await chrome.windows.getCurrent(),m=await chrome.windows.get(app.windowId);return m.left-o.left-o.width})()`);
   assert.equal(await width(), 86);
   await h.click("#gear"); await wait(500); assert.ok(await width() >= 240);
-  await h.click(inSheet("New space")); await wait(300); await h.click(inSheet("Cancel")); await wait(600);
+  await h.click(inSheet("New space")); await wait(300); await h.click(`(view.doc.querySelector("#sheet header button"))`); await wait(600);
   assert.ok(await width() >= 240, "settings come back at a readable width");
   await h.click(inSheet("Line up with Chrome")); await wait(700);
   await h.key("Escape"); await wait(700);

@@ -27,6 +27,22 @@ test("docked: beside Chrome, follows it, remembers his size and place", async (t
   assert.deepEqual(chrome.errors, []);
 });
 
+test("docked: Chrome never covers Spaces; where they would overlap, Chrome's edge moves aside", async (t) => {
+  const { chrome, helper: h } = await ready(sites); t.after(() => chrome.stop());
+  const apart = (w) => w.docked.x + w.docked.w <= w.main.x || w.main.x + w.main.w <= w.docked.x;
+  await h.run(`chrome.windows.update(app.windowId,{left:0,top:40,width:1300}).then(()=>1)`); await wait(1400);
+  let w = await wins(h);
+  assert.ok(apart(w), `Chrome pushed against the screen's left edge makes room: ${JSON.stringify(w)}`);
+  assert.equal(w.main.x, w.docked.x + w.docked.w, "side by side, touching");
+  await h.run(`chrome.windows.update(app.windowId,{left:300,width:900}).then(()=>1)`); await wait(1000);
+  w = await wins(h);
+  assert.ok(apart(w) && w.docked.x + w.docked.w === w.main.x, `and keeps following from the new spot: ${JSON.stringify(w)}`);
+  await h.run(`chrome.windows.getCurrent().then(o=>chrome.windows.update(o.id,{left:${w.main.x + 100}}))`); await wait(1600);
+  w = await wins(h);
+  assert.ok(apart(w), `dragged over Chrome, Chrome makes room when he lets go: ${JSON.stringify(w)}`);
+  assert.deepEqual(chrome.errors, []);
+});
+
 test("floating: covers Chrome's list, follows it, comes back where it was", async (t) => {
   const { chrome, helper: h } = await ready(sites, { options: { place: "float" } }); t.after(() => chrome.stop());
   assert.match(await h.run(`view.doc.getElementById("notices").textContent`), /Float over Chrome/);

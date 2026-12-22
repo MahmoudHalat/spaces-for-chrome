@@ -115,43 +115,64 @@ const problem = (message) => el("p", "problem", message, { role: "alert" });
 
 // ---- Settings
 
+/** A list of plain rows, for actions that open something: lighter than a stack of big buttons. */
+function list(items) {
+  const box = el("div", "list");
+  for (const [label, run, className = ""] of items) {
+    const row = el("button", className, label, { type: "button" });
+    row.addEventListener("click", run);
+    box.append(row);
+  }
+  return box;
+}
+
+let moreOpen = false;   // "More" stays as he left it while the helper is open
+
 export function settings(app) {
   const o = app.options, set = (change) => app.setOptions(change), again = () => settings(app);
-  openSheet(app, "settings", "Settings", [
-    el("h2", "", "Theme"),
-    choice("Look", [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]], o.look, (look) => set({ look })),
-    el("div", "caption", `Colour of ${app.space.name}`),
-    swatches(`Colour of ${app.space.name}`, app.space.color, (color) => app.change((s) => editSpace(s, app.space.id, { color }))),
-    slider("Colour", o.tint, (tint) => app.preview({ tint }), () => app.saveOptions()),
+  const more = el("details", "more");
+  more.open = moreOpen;
+  more.addEventListener("toggle", () => { moreOpen = more.open; });
+  more.append(
+    el("summary", "", "More"),
+    slider("Colour strength", o.tint, (tint) => app.preview({ tint }), () => app.saveOptions()),
     slider("Texture", o.grain, (grain) => app.preview({ grain }), () => app.saveOptions()),
-    el("h2", "", "Position"),
+    toggle("Follow Chrome", o.follow, (follow) => { set({ follow }); if (follow) app.windows.learn(); }, "Moves with Chrome's window"),
+    toggle("Float only over Chrome", o.onlyWithChrome, (onlyWithChrome) => set({ onlyWithChrome }), "Docks when you switch to another app"),
+    toggle("Open when Chrome starts", o.openAtStart, (openAtStart) => set({ openAtStart })),
+    list([
+      ["Line up with Chrome", () => app.windows.lineUp()],
+      ["Back up to a file", () => backUp(app)],
+      ["Restore from a backup", () => restoreSheet(app)],
+      ["Load missing site icons", async () => {
+        const n = app.iconsMissing().length;
+        if (!n) return app.toast("Every site's icon is already here");
+        if (await confirmSheet(app, `Load icons for ${plural(n, "site")}?`, ICONS_NOTE, "Load icons")) app.loadIcons();
+      }],
+      ["Reopen earlier tabs", () => earlierSheet(app)],
+    ]),
+    button("Close Spaces", () => app.windows.closeHelper(), "wide quiet"),
+  );
+  openSheet(app, "settings", "Settings", [
+    choice("Look", [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]], o.look, (look) => set({ look })),
+    el("div", "caption", `${app.space.icon} ${app.space.name}'s colour`),
+    swatches(`Colour of ${app.space.name}`, app.space.color, (color) => app.change((s) => editSpace(s, app.space.id, { color }))),
     choice("Place", [["float", "Floating"], ["dock", "Docked"]], app.windows.floating ? "float" : "dock", (place) => app.windows.setPlace(place)),
     choice("Side", [["left", "Left"], ["right", "Right"]], o.side, (side) => { set({ side }); app.windows.lineUp(); }),
-    toggle("Follow Chrome", o.follow, (follow) => { set({ follow }); if (follow) app.windows.learn(); }),
-    toggle("Open when Chrome starts", o.openAtStart, (openAtStart) => set({ openAtStart })),
-    toggle("Float only over Chrome", o.onlyWithChrome, (onlyWithChrome) => set({ onlyWithChrome }), "Docks when you switch to another app"),
-    button("Line up with Chrome", () => app.windows.lineUp()),
-    el("h2", "", "Spaces and links"),
-    button("New space", () => spaceEditor(app, null, again)),
-    button("Import from Arc", () => importSheet(app)),
-    button("Back up to a file", () => backUp(app)),
-    button("Restore from a backup", () => restoreSheet(app)),
-    button("Load missing site icons", async () => {
-      const n = app.iconsMissing().length;
-      if (!n) return app.toast("Every site's icon is already here");
-      if (await confirmSheet(app, `Load icons for ${plural(n, "site")}?`, ICONS_NOTE, "Load icons")) app.loadIcons();
-    }),
-    button("Reopen earlier tabs", () => earlierSheet(app)),
-    button("Close Spaces", () => app.windows.closeHelper(), "wide quiet"),
+    list([["New space", () => spaceEditor(app, null, again)], ["Import from Arc", () => importSheet(app)]]),
+    more,
   ]);
 }
 
 // ---- A space
 
+/** A new space, or a space's name, emoji, colour and Google account: a big emoji, a name, a colour, done. */
 export function spaceEditor(app, space, after = null) {
-  const draft = { name: space?.name ?? "", icon: space?.icon ?? "📁", color: space?.color ?? COLORS.find((c) => !app.state.spaces.some((s) => s.color === c)) ?? "blue" };
+  const draft = { google: space?.google ?? null, name: space?.name ?? "", icon: space?.icon ?? "📁", color: space?.color ?? COLORS.find((c) => !app.state.spaces.some((s) => s.color === c)) ?? "blue" };
   const icon = el("button", "icon-pick", draft.icon, { type: "button", "aria-label": "Change emoji", title: "Change emoji", "aria-expanded": "false" });
-  const name = el("input", "field", null, { type: "text", placeholder: "Name", "aria-label": "Name", maxlength: "60", "data-first": "", spellcheck: "false" });
+  const tint = () => icon.style.setProperty("--swatch", HUES[draft.color]);
+  tint();
+  const name = el("input", "field big-name", null, { type: "text", placeholder: "Name your space", "aria-label": "Name", maxlength: "60", "data-first": "", spellcheck: "false" });
   name.value = draft.name;
   const trouble = el("div"), picker = emojiPicker((emoji) => {
     draft.icon = icon.textContent = emoji;
@@ -166,10 +187,12 @@ export function spaceEditor(app, space, after = null) {
     if (!picker.hidden) picker.querySelector("input").focus();
   });
 
+  let saving = false;
   const save = async () => {
     draft.name = name.value;
     try {
       const next = space ? editSpace(app.state, space.id, draft) : addSpace(app.state, draft);
+      saving = true;
       closeSheet(app);
       await app.replaceState(next, { go: space ? null : next.spaces.at(-1).id });
       if (space) await app.browser.label(app.state.spaces.find((s) => s.id === space.id));
@@ -181,10 +204,21 @@ export function spaceEditor(app, space, after = null) {
   };
   name.addEventListener("keydown", (e) => onEnter(e, save));
 
-  const line = el("div", "name-line"), actions = el("div", "actions");
-  line.append(icon, name);
-  actions.append(button("Cancel", () => { closeSheet(app); after?.(); }, "wide quiet"), button(space ? "Save" : "Add space", save, "wide main"));
-  openSheet(app, "space", space ? "Edit space" : "New space", [line, picker, el("div", "caption", "Colour"), swatches("Colour", draft.color, (color) => { draft.color = color; }), trouble, actions]);
+  const hero = el("div", "space-hero");
+  hero.append(icon, name);
+  const colours = swatches("Colour", draft.color, (color) => { draft.color = color; tint(); });
+
+  // Which Google account Mail, Calendar, Drive and Docs open in. A new space learns it on its own.
+  let google = null;
+  if (space) {
+    const select = el("select", "", null, { "aria-label": "Google account" });
+    select.append(new Option("First", ""), ...Array.from({ length: 6 }, (_, n) => new Option(`Account ${n + 1}`, String(n))));
+    select.value = draft.google === null ? "" : String(draft.google);
+    select.addEventListener("change", () => { draft.google = select.value === "" ? null : Number(select.value); });
+    google = el("label", "account-row", null, { title: "Mail, Calendar, Drive and Docs open in this account here.\nSpaces learns it when you switch account in one of them." });
+    google.append(el("span", "", "Google account"), select);
+  }
+  openSheet(app, "space", space ? "Edit space" : "New space", [hero, picker, colours, google, trouble, button(space ? "Save" : "Create space", save, "wide main")], () => { if (!saving) after?.(); });
 }
 
 function emojiPicker(onPick) {

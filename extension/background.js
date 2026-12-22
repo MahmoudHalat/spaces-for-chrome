@@ -18,7 +18,7 @@ async function saveDocked(docked) {
 
 // ---- The docked helper
 
-let quietUntil = 0;   // while we move the helper ourselves, don't mistake it for the user's doing
+let quietUntil = 0, roomLater = 0;   // while we move the helper ourselves, don't mistake it for the user's doing
 const settled = (w) => w.state !== "minimized" && w.state !== "fullscreen";
 
 async function place(popupId, main) {
@@ -33,10 +33,32 @@ async function place(popupId, main) {
   try {
     await chrome.windows.update(popupId, { left: main.left + dx, top: main.top + dy, width, height });
   } catch {
-    // That spot is off screen. Sit just inside Chrome's edge instead.
+    // That spot is off screen. Sit just inside Chrome's edge instead; makeRoom then moves Chrome's edge aside.
     const left = dx < 0 ? main.left : main.left + main.width - width;
     await chrome.windows.update(popupId, { left, top: main.top, width, height }).catch(() => {});
   }
+  if (width === usual) await makeRoom(popupId, main);   // not while it's widened for a moment to show a sheet
+}
+
+/**
+ * Docked, Spaces sits beside Chrome, never under it: clicking Chrome would bring Chrome to the front and hide it,
+ * and Chrome lets no window stay on top without taking the keyboard. So where they overlap, Chrome's edge moves aside.
+ */
+async function makeRoom(popupId, main) {
+  const popup = await chrome.windows.get(popupId).catch(() => null);
+  if (!popup || !settled(popup) || !settled(main)) return;
+  const across = popup.left < main.left + main.width && popup.left + popup.width > main.left;
+  const down = popup.top < main.top + main.height && popup.top + popup.height > main.top;
+  if (!across || !down) return;
+  const onLeft = popup.left + popup.width / 2 < main.left + main.width / 2;
+  const left = onLeft ? popup.left + popup.width : main.left;
+  const width = onLeft ? main.left + main.width - left : popup.left - main.left;
+  if (width < 500) return;   // no room for both: leave Chrome alone
+  // Remember the spot beside Chrome's new edge first: Chrome's move comes back as an event that places Spaces again.
+  const was = await getDocked();
+  await saveDocked({ ...was, dx: popup.left - left, dy: popup.top - main.top });
+  quietUntil = Date.now() + 900;
+  if (!(await chrome.windows.update(main.id, { state: "normal", left, width }).catch(() => null))) await saveDocked(was);
 }
 
 /** Opens the helper beside a Chrome window, or brings back the one that is already there. One at a time, so there is never a second. */
@@ -122,7 +144,11 @@ chrome.windows.onBoundsChanged.addListener(async (w) => {
     if (popup && settled(popup) && (await getOptions()).follow) await place(popup.id, w);
   } else if (w.id === helper.popupId && Date.now() > quietUntil) {
     const main = await chrome.windows.get(helper.windowId).catch(() => null);
-    if (main && settled(main)) await saveDocked({ dx: w.left - main.left, dy: w.top - main.top, width: (await isWide()) ? (await getDocked()).width : w.width, dHeight: w.height - main.height });
+    if (!main || !settled(main)) return;
+    await saveDocked({ dx: w.left - main.left, dy: w.top - main.top, width: (await isWide()) ? (await getDocked()).width : w.width, dHeight: w.height - main.height });
+    // He put Spaces over Chrome: once he lets go, Chrome makes room.
+    clearTimeout(roomLater);
+    roomLater = setTimeout(async () => { if (!(await isTucked()) && !(await isWide())) await makeRoom(w.id, await chrome.windows.get(main.id)); }, 500);
   }
 });
 

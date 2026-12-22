@@ -54,7 +54,7 @@ test("spaces: add with an emoji, rename, recolour, delete and undo", async (t) =
   await h.click(icon(2), "right"); await h.click(item("New space")); await h.idle(300);
   await h.type("Garden"); await h.click(".icon-pick"); await h.type("tree"); await h.key("Enter");
   await h.shot("editor");
-  await h.click(`(view.doc.querySelector('.swatches [aria-label="Green"]'))`); await h.click(inSheet("Add space")); await h.idle(700);
+  await h.click(`(view.doc.querySelector('.swatches [aria-label="Green"]'))`); await h.click(inSheet("Create space")); await h.idle(700);
   let s = await h.look();
   assert.deepEqual([s.space, s.activeIn, s.spaces.at(-1)], ["Garden", "Garden", "Garden"]);
   assert.deepEqual(await h.run(`[app.space.icon,app.space.color]`), ["🌳", "green"]);

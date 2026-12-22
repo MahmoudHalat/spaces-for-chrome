@@ -43,7 +43,7 @@ test("pinning, unpinning and choosing pins", async (t) => {
   assert.deepEqual(chrome.errors, []);
 });
 
-test("a page pinned in two spaces has a tab in each, and a favourite follows without taking anyone's tab", async (t) => {
+test("a page pinned in two spaces has a tab in each, and so does a favourite", async (t) => {
   const { chrome, helper: h } = await ready(sites, { tabs: [["Work", "cyan", ["alpha"]], ["Home", "blue", ["delta", "mail"]]] }); t.after(() => chrome.stop());
   await h.click(go("Docs")); await h.idle(500);
   assert.ok((await h.look()).pins.includes("Delta-"), "open only in Home, so not shown as open here");
@@ -57,7 +57,8 @@ test("a page pinned in two spaces has a tab in each, and a favourite follows wit
   assert.ok((await h.look()).open.some((n) => n.startsWith("mail")), "Home kept its own mail tab");
   await h.click(`(view.doc.querySelector("#favs button"))`); await h.idle(500);
   s = await h.look();
-  assert.deepEqual([s.space, s.activeIn, s.tabs], ["Home", "Home", 5], "the favourite's tab comes along");
+  assert.deepEqual([s.space, s.activeIn, s.tabs], ["Home", "Home", 5], "Home's favourite uses Home's own mail tab");
+  assert.equal(await h.run(`chrome.tabs.query({}).then(async ts=>{const [g]=await chrome.tabGroups.query({title:"Work"});return ts.filter(t=>t.groupId===g.id&&t.url.includes("mail")).length})`), 1, "Work keeps its own");
 });
 
 test("sleeping pins wake without a copy, and closing a space's only tab stays in that space", async (t) => {

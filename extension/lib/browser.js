@@ -24,6 +24,9 @@ async function attempt(call) {
   }
 }
 
+/** Which tab a link owns: a pin has one; a favourite has one in each space, kept as "favouriteId@spaceId". */
+export const keyOf = (link, space, current) => (space ? link.id : `${link.id}@${current.id}`);
+
 export const addressOf = (tab) => tab.pendingUrl || tab.url || "";
 
 /** A tab that hasn't reached its page yet forgets its address if it's put to sleep. */
@@ -119,21 +122,19 @@ export class Browser {
     const { spaces, favourites } = this.getState(), held = new Set(), open = new Set(this.tabs.map((t) => t.id));
     for (const tabId of Object.values(this.pinTabs)) if (open.has(tabId)) held.add(tabId);
     let changed = false;
-    const claim = (link, tabs, url) => {
-      if (!url || open.has(this.pinTabs[link.id])) return;
+    const claim = (key, tabs, url) => {
+      if (!url || open.has(this.pinTabs[key])) return;
       const tab = tabs.find((t) => !held.has(t.id) && mayTake(t) && same(addressOf(t), url));
       if (!tab) return;
-      this.pinTabs[link.id] = tab.id;
+      this.pinTabs[key] = tab.id;
       held.add(tab.id);
       changed = true;
     };
-    const pins = spaces.flatMap((space) => {
-      const group = this.groupFor(space), tabs = group ? this.tabs.filter((t) => t.groupId === group.id) : [];
-      return linksIn(space.pins).map((link) => [link, tabs]);
-    });
-    for (const [link, tabs] of pins) claim(link, tabs, link.url);
-    for (const [link, tabs] of pins) claim(link, tabs, this.lastUrls[link.id]);
-    for (const link of favourites) claim(link, this.tabs, this.lastUrls[link.id]);
+    const inGroup = (space) => { const group = this.groupFor(space); return group ? this.tabs.filter((t) => t.groupId === group.id) : []; };
+    const pins = spaces.flatMap((space) => linksIn(space.pins).map((link) => [link.id, inGroup(space), link.url]));
+    for (const [key, tabs, url] of pins) claim(key, tabs, url);
+    for (const [key, tabs] of pins) claim(key, tabs, this.lastUrls[key]);
+    for (const space of spaces) for (const link of favourites) claim(keyOf(link, null, space), inGroup(space), this.lastUrls[keyOf(link, null, space)]);
     this.unclaimed = null;
     if (changed) chrome.storage.session.set({ pinTabs: this.pinTabs });
   }
@@ -149,7 +150,7 @@ export class Browser {
     }
     if (!changed) return;
     const known = new Set([...linksIn(this.getState().favourites), ...this.getState().spaces.flatMap((s) => linksIn(s.pins))].map((l) => l.id));
-    for (const id of Object.keys(this.lastUrls)) if (!known.has(id) && !(id in this.pinTabs)) delete this.lastUrls[id];
+    for (const id of Object.keys(this.lastUrls)) if (!known.has(id.split("@")[0]) && !(id in this.pinTabs)) delete this.lastUrls[id];
     chrome.storage.local.set({ lastUrls: this.lastUrls }).catch(() => {});
   }
 
@@ -174,14 +175,17 @@ export class Browser {
 
   /** The tab a pin (space given) or favourite (space null) owns, if it is open. */
   tabFor(link, space, current) {
-    const own = (space ? this.tabsIn(space, current) : this.tabs).find((t) => t.id === this.pinTabs[link.id]);
+    const key = keyOf(link, space, current), home = space ?? current;
+    const own = this.tabsIn(home, current).find((t) => t.id === this.pinTabs[key]);
     return own ?? (space ? this.#lookAlike(link, space, current) : null);
   }
 
-  /** A tab in a space at a pin's address that no other pin owns. */
-  #lookAlike(link, space, current) {
-    const held = new Set(Object.entries(this.pinTabs).filter(([id]) => id !== link.id).map(([, tabId]) => tabId));
-    return this.tabsIn(space, current).find((t) => !held.has(t.id) && (same(addressOf(t), link.url) || same(addressOf(t), this.lastUrls[link.id]))) ?? null;
+  /** A tab in a space at a pin's address (or the address it opens at there) that no other pin owns. */
+  #lookAlike(link, space, current, url = link.url) {
+    const isPin = linksIn(space.pins).some((l) => l.id === link.id);
+    const key = keyOf(link, isPin ? space : null, space);
+    const held = new Set(Object.entries(this.pinTabs).filter(([id]) => id !== key).map(([, tabId]) => tabId));
+    return this.tabsIn(space, current).find((t) => !held.has(t.id) && [link.url, url, this.lastUrls[key]].some((u) => same(addressOf(t), u))) ?? null;
   }
 
   /** Groups that are neither a space nor Claude's. */
@@ -211,10 +215,14 @@ export class Browser {
     chrome.storage.session.set({ pinTabs: this.pinTabs });
   }
 
+  /** Forgets a pin's tab, and for a favourite, its tab in every space. @returns the tab it had, if any */
   unlink(linkId) {
-    const tabId = this.pinTabs[linkId];
-    delete this.pinTabs[linkId];
-    delete this.lastUrls[linkId];
+    const keys = Object.keys(this.pinTabs).concat(Object.keys(this.lastUrls)).filter((k) => k === linkId || k.startsWith(`${linkId}@`));
+    const tabId = this.pinTabs[linkId] ?? keys.map((k) => this.pinTabs[k]).find(Boolean);
+    for (const key of keys) {
+      delete this.pinTabs[key];
+      delete this.lastUrls[key];
+    }
     chrome.storage.session.set({ pinTabs: this.pinTabs });
     chrome.storage.local.set({ lastUrls: this.lastUrls });
     return tabId;
@@ -233,27 +241,32 @@ export class Browser {
   }
 
   /** Goes to a pin's tab, or opens it. Clicking twice quickly still opens one tab. */
-  openLink(link, space, current, spaces) {
-    if (!isSafe(link.url)) return Promise.resolve();
-    if (!this.opening.has(link.id)) {
+  /**
+   * Goes to a pin's tab, or opens it. A favourite has a tab of its own in each space. `url` is where it opens in
+   * this space, which can differ from the saved address (another Google account). Clicking twice quickly opens one tab.
+   */
+  openLink(link, space, current, spaces, url = link.url) {
+    if (!isSafe(url)) return Promise.resolve();
+    const key = keyOf(link, space, current);
+    if (!this.opening.has(key)) {
       const work = (async () => {
         await this.read(spaces);
         this.movedAt = Date.now();
-        const home = space ?? current, tab = this.tabFor(link, space, current) ?? this.#lookAlike(link, home, current);
+        const home = space ?? current, tab = this.tabFor(link, space, current) ?? this.#lookAlike(link, home, current, url);
         if (tab) {
-          this.link(link.id, tab.id);
+          this.link(key, tab.id);
           if (tab.groupId !== this.groupFor(home)?.id) await this.put([tab.id], home);
           return this.goTo(tab.id);
         }
-        const made = await attempt(() => chrome.tabs.create({ windowId: this.windowId, url: link.url }));
+        const made = await attempt(() => chrome.tabs.create({ windowId: this.windowId, url }));
         if (!made) return;
-        this.link(link.id, made.id);
+        this.link(key, made.id);
         await this.put([made.id], home);
         this.movedAt = Date.now();
-      })().finally(() => this.opening.delete(link.id));
-      this.opening.set(link.id, work);
+      })().finally(() => this.opening.delete(key));
+      this.opening.set(key, work);
     }
-    return this.opening.get(link.id);
+    return this.opening.get(key);
   }
 
   // ---- Tabs and groups

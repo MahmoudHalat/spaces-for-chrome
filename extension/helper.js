@@ -1,6 +1,7 @@
 // The helper: holds what is saved, listens to Chrome, and redraws.
 import * as S from "./lib/state.js";
-import { Browser, addressOf } from "./lib/browser.js";
+import { Browser, addressOf, keyOf } from "./lib/browser.js";
+import { accountIn, withAccount } from "./lib/accounts.js";
 import { covers, host, isSafe, same } from "./lib/links.js";
 import { countTabs, missing, nextOffer } from "./lib/sessions.js";
 import { cleanOptions } from "./lib/options.js";
@@ -106,7 +107,8 @@ const app = {
   async openPin(link, space) {
     space = app.fresh(space);
     if (space && space !== app.space) await arrive(app.state.spaces.indexOf(space));
-    await app.browser.openLink(link, space && app.space, app.space, app.state.spaces);
+    // Google opens in this space's own account, if it has one.
+    await app.browser.openLink(link, space && app.space, app.space, app.state.spaces, withAccount(link.url, app.space.google ?? null));
     await app.browser.focusWindow();
     await draw();
   },
@@ -133,7 +135,7 @@ const app = {
     const url = addressOf(tab);
     if (app.state.favourites.some((l) => same(l.url, url))) return app.toast("Already a favourite");
     const id = crypto.randomUUID();
-    app.browser.link(id, tab.id);
+    app.browser.link(keyOf({ id }, null, app.space), tab.id);
     app.change((s) => S.addPin(s, null, { id, title: tab.title || host(url), url }), "Added to favourites", (s) => S.removeNode(s, id));
   },
 
@@ -686,7 +688,7 @@ function drop(source, target) {
   const url = addressOf(tab), known = area === "favourites" ? app.state.favourites : S.linksIn(app.space.pins);
   if (known.some((l) => same(l.url, url))) return app.toast("Already pinned there");
   const id = crypto.randomUUID(), spaceId = area === "favourites" ? null : app.space.id;
-  app.browser.link(id, tab.id);
+  app.browser.link(spaceId ? id : keyOf({ id }, null, app.space), tab.id);
   const to = area === "favourites" ? { favourites: true, index: target.index } : { spaceId, folderId: target.folderId, index: target.index };
   app.change((s) => S.moveNode(S.addPin(s, spaceId, { id, title: tab.title || host(url), url }), id, to), area === "favourites" ? "Added to favourites" : "Pinned", (s) => S.removeNode(s, id));
 }
@@ -734,7 +736,8 @@ async function start() {
   app.carousel = carousel({
     pages: () => [...$("pages").children],
     onPosition,
-    onArrive: (index) => { app.clearPicks(); if (app.state.spaces[index] && app.state.spaces[index] !== app.space) arrive(index, true); },
+    // Choices belong to one space: they go when he swipes to another, not when the carousel settles where it was.
+    onArrive: (index) => { if (app.state.spaces[index] && app.state.spaces[index] !== app.space) { app.clearPicks(); arrive(index, true); } },
     onIdle: () => draw(),
   });
   app.windows = windows(app);
@@ -781,6 +784,15 @@ async function start() {
   for (const event of ["onCreated", "onUpdated", "onRemoved", "onMoved"]) chrome.tabGroups[event].addListener(soon);
   chrome.tabs.onReplaced.addListener((added, removed) => app.browser.replaced(added, removed));
   chrome.tabs.onCreated.addListener((tab) => { if (tab.windowId === windowId && adoptAsked) app.browser.adopt(tab.id, () => app.space); });
+  // He switched Google account in a pin's tab: that space keeps that account from now on.
+  chrome.tabs.onUpdated.addListener((id, change, tab) => {
+    const n = change.url && tab.windowId === windowId ? accountIn(change.url) : null;
+    if (n === null || !Object.values(app.browser.pinTabs).includes(id)) return;
+    const space = app.browser.spaceOfTab(tab, app.state.spaces);
+    if (!space || (space.google ?? 0) === n) return;
+    const was = space.google ?? null;
+    app.change((s) => S.editSpace(s, space.id, { google: n }), `${space.name} now opens Google in account ${n + 1}`, (s) => S.editSpace(s, space.id, { google: was }));
+  });
   // A tab that was blank or loose joins once it's used.
   chrome.tabs.onUpdated.addListener((id, change, tab) => { if (change.url && tab.windowId === windowId && tab.groupId === -1 && adoptAsked && isSafe(change.url)) app.browser.adopt(id, () => app.space); });
   const left = (id, where) => {

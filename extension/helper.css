@@ -17,7 +17,9 @@
   --line: light-dark(oklch(.3 .05 var(--hue) / .13), oklch(1 0 0 / .09));
   --card: light-dark(#fff, oklch(.925 .016 var(--hue)));
   --ink: oklch(.25 .03 var(--hue));
-  --sheet: light-dark(oklch(.985 calc(.006 * var(--tint)) var(--hue)), oklch(.3 calc(.024 * var(--tint)) var(--hue)));
+  /* Panels and menus sit on a neutral raised surface, clearly apart from the space's tint behind them. */
+  --sheet: light-dark(#ffffff, #2c2d31);
+  --sheet-edge: light-dark(oklch(0 0 0 / .12), oklch(1 0 0 / .14));
   --warn: light-dark(oklch(.48 .12 60), oklch(.85 .115 78));
   --warn-fill: light-dark(oklch(.8 .13 75 / .25), oklch(.8 .13 75 / .14));
   --danger: light-dark(oklch(.5 .17 27), oklch(.78 .12 25));
@@ -66,7 +68,9 @@ body::before {
     --reach: 190;
     background: linear-gradient(var(--top) 10px, var(--high) 190px, var(--base) 500px);
   }
-  body.blend.floating { --top: #202124; }
+  /* Chrome caps a floating window at 80% of the screen's height, so Chrome's own list shows below it.
+     The bottom fades into that list's grey, so the two read as one. */
+  body.blend.floating { --top: #202124; background: linear-gradient(var(--top) 10px, var(--high) 190px, var(--base) 500px, var(--base) calc(100% - 150px), #2b2b2b); }
 }
 
 button, input { font: inherit; letter-spacing: inherit; color: inherit; background: none; border: 0; padding: 0; }
@@ -238,7 +242,7 @@ body:has(> #sheet:not([hidden])) #toast { position: absolute; top: 6px; right: 8
 #spaces.dots button[aria-pressed="true"]::before, #spaces.dots button.drag::before { opacity: 0; scale: 0; }
 
 /* ---- Sheets */
-#sheet { position: absolute; right: 8px; bottom: 46px; left: 8px; z-index: 5; max-height: calc(100vh - 62px); padding: 0 12px 12px; overflow-y: auto; scrollbar-width: none; border-radius: 13px; background: var(--sheet); box-shadow: 0 0 0 1px var(--line), 0 14px 36px oklch(0 0 0 / .38); font-size: 12.5px; animation: rise .2s cubic-bezier(.2, .8, .3, 1); }
+#sheet { position: absolute; right: 8px; bottom: 46px; left: 8px; z-index: 5; max-height: calc(100vh - 62px); padding: 0 12px 12px; overflow-y: auto; scrollbar-width: none; border-radius: 13px; background: var(--sheet); color: light-dark(#1f2329, #ececef); box-shadow: 0 0 0 1px var(--sheet-edge), 0 18px 44px oklch(0 0 0 / .5); font-size: 12.5px; animation: rise .2s cubic-bezier(.2, .8, .3, 1); }
 #sheet.still { animation: none; }
 @keyframes rise { from { opacity: 0; translate: 0 10px; } }
 #sheet header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; margin: 0 -6px 0 0; padding: 9px 0 5px; background: var(--sheet); }
@@ -277,9 +281,20 @@ input[type="range"]::-webkit-slider-thumb { appearance: none; width: 15px; heigh
 .wide.danger { background: oklch(.55 .17 27); color: #fff; }
 .actions { display: flex; gap: 6px; margin-top: 6px; }
 .field { width: 100%; height: 30px; padding: 0 9px; border-radius: 8px; background: var(--fill-2); user-select: text; }
-.name-line { display: flex; gap: 6px; margin: 4px 0; }
-.icon-pick { flex: none; width: 34px; height: 30px; border-radius: 8px; background: var(--fill-2); font: 18px/1 "Apple Color Emoji"; }
-.icon-pick:hover { background: var(--line); }
+/* ---- A space's own sheet: the emoji large and centred, the name under it, then the colour */
+.space-hero { display: flex; flex-direction: column; align-items: center; gap: 12px; margin: 6px 0 14px; }
+.icon-pick { width: 64px; height: 64px; border-radius: 18px; font: 34px/1 "Apple Color Emoji";
+  background: linear-gradient(160deg, oklch(.78 .11 var(--swatch) / .55), oklch(.6 .12 var(--swatch) / .35));
+  box-shadow: inset 0 0 0 1px oklch(1 0 0 / .14), 0 6px 18px oklch(.4 .12 var(--swatch) / .3); transition: scale .12s, background .2s; }
+.icon-pick:hover { scale: 1.04; }
+.icon-pick:active { scale: .97; }
+.big-name.field { height: 36px; text-align: center; font-size: 15px; font-weight: 600; background: transparent; border-color: transparent; }
+.big-name.field:hover { background: light-dark(oklch(0 0 0 / .04), oklch(1 0 0 / .05)); }
+.big-name.field:focus, .big-name.field:focus-visible { outline: none; box-shadow: none; border-color: transparent; background: light-dark(oklch(0 0 0 / .05), oklch(1 0 0 / .07)); }
+.big-name.field::placeholder { font-weight: 500; }
+#sheet .swatches { margin: 2px 4px 14px; }
+.account-row { display: flex; align-items: center; justify-content: space-between; height: 34px; margin: -4px 0 10px; padding-top: 8px; border-top: 1px solid light-dark(oklch(0 0 0 / .08), oklch(1 0 0 / .08)); color: var(--quiet); font-size: 12.5px; }
+.account-row select { padding: 3px 6px; border-radius: 6px; color: var(--text); background: light-dark(oklch(0 0 0 / .05), oklch(1 0 0 / .07)); border: 0; font: inherit; }
 .emojis { margin: 6px 0; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(28px, 1fr)); gap: 2px; height: 168px; margin-top: 6px; overflow-y: auto; scrollbar-width: none; align-content: start; }
 .grid button { height: 28px; border-radius: 6px; font: 18px/1 "Apple Color Emoji"; }
@@ -294,7 +309,7 @@ summary { padding: 4px 0; color: var(--quiet); cursor: pointer; }
 details p { font-size: 11.5px; overflow-wrap: anywhere; color: var(--quiet); }
 
 /* ---- Menu, labels, dragging */
-#menu { position: fixed; z-index: 15; min-width: 160px; max-width: calc(100vw - 12px); max-height: calc(100vh - 12px); padding: 4px; overflow-y: auto; scrollbar-width: none; border-radius: 10px; background: var(--sheet); box-shadow: 0 0 0 1px var(--line), 0 10px 28px oklch(0 0 0 / .4); animation: fade .1s ease-out; }
+#menu { position: fixed; z-index: 15; min-width: 160px; max-width: calc(100vw - 12px); max-height: calc(100vh - 12px); padding: 4px; overflow-y: auto; scrollbar-width: none; border-radius: 10px; background: var(--sheet); color: light-dark(#1f2329, #ececef); box-shadow: 0 0 0 1px var(--sheet-edge), 0 12px 32px oklch(0 0 0 / .45); animation: fade .1s ease-out; }
 #menu button { display: flex; align-items: center; gap: 8px; width: 100%; height: 28px; padding: 0 8px; border-radius: 6px; text-align: left; }
 #menu button:hover, #menu button:focus { outline: 0; background: var(--fill-2); }
 #menu .danger { color: var(--danger); }
@@ -338,3 +353,19 @@ body.dragging { cursor: grabbing; }
   *, *::before, *::after { transition: none !important; animation: none !important; }
   .working .state::before { border-color: var(--accent); }
 }
+
+
+/* ---- Settings: a short list up front, the rest under "More" */
+#sheet .set:first-of-type { margin-top: 2px; }
+#sheet .caption { margin: 12px 0 0; }
+.list { margin: 12px 0 4px; border-radius: 9px; overflow: hidden; background: light-dark(oklch(0 0 0 / .04), oklch(1 0 0 / .05)); }
+.list button { display: flex; align-items: center; width: 100%; height: 34px; padding: 0 10px; text-align: left; }
+.list button + button { border-top: 1px solid light-dark(oklch(0 0 0 / .07), oklch(1 0 0 / .07)); }
+.list button:hover { background: light-dark(oklch(0 0 0 / .05), oklch(1 0 0 / .06)); }
+.list button::after { content: "›"; margin-left: auto; color: var(--quiet); font-size: 16px; }
+.more { margin-top: 10px; border-top: 1px solid light-dark(oklch(0 0 0 / .08), oklch(1 0 0 / .08)); }
+.more summary { display: flex; align-items: center; height: 36px; color: var(--quiet); font-weight: 550; list-style: none; cursor: pointer; }
+.more summary::after { content: "›"; margin-left: 6px; font-size: 16px; transition: rotate .15s; }
+.more[open] summary::after { rotate: 90deg; }
+.more summary::-webkit-details-marker { display: none; }
+.more .wide.quiet { margin-top: 10px; }

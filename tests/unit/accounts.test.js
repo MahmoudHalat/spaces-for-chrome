@@ -1,0 +1,34 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { accountIn, withAccount } from "../../extension/lib/accounts.js";
+
+test("reads which Google account an address is for", () => {
+  assert.equal(accountIn("https://mail.google.com/mail/u/1/#inbox"), 1);
+  assert.equal(accountIn("https://calendar.google.com/calendar/u/2/r/week"), 2);
+  assert.equal(accountIn("https://drive.google.com/drive/u/0/my-drive"), 0);
+  assert.equal(accountIn("https://docs.google.com/document/d/abc/edit?authuser=3"), 3);
+  assert.equal(accountIn("https://photos.google.com/u/1/albums"), 1);
+  assert.equal(accountIn("https://mail.google.com/mail/"), null);
+  assert.equal(accountIn("https://example.com/u/1/"), null);
+  assert.equal(accountIn("https://docs.google.com/x?authuser=me@example.com"), null);
+  assert.equal(accountIn("junk"), null);
+});
+
+test("opens the same place in another account", () => {
+  assert.equal(withAccount("https://mail.google.com/mail/u/0/#inbox", 1), "https://mail.google.com/mail/u/1/#inbox");
+  assert.equal(withAccount("https://mail.google.com/mail/", 2), "https://mail.google.com/mail/u/2/");
+  assert.equal(withAccount("https://mail.google.com/", 1), "https://mail.google.com/mail/u/1/");
+  assert.equal(withAccount("https://calendar.google.com/calendar/r", 1), "https://calendar.google.com/calendar/u/1/r");
+  assert.equal(withAccount("https://drive.google.com/drive/my-drive", 1), "https://drive.google.com/drive/u/1/my-drive");
+  assert.equal(withAccount("https://photos.google.com/", 3), "https://photos.google.com/u/3/");
+  assert.equal(withAccount("https://docs.google.com/document/d/abc/edit", 1), "https://docs.google.com/document/d/abc/edit?authuser=1");
+  assert.equal(withAccount("https://meet.google.com/abc-defg-hij?authuser=0", 2), "https://meet.google.com/abc-defg-hij?authuser=2");
+  assert.equal(withAccount("https://github.com/", 1), "https://github.com/", "only Google");
+  assert.equal(withAccount("https://mail.google.com/mail/u/0/", null), "https://mail.google.com/mail/u/0/", "no account set: unchanged");
+});
+
+test("round trip: an address made for an account reads back as that account", () => {
+  for (const url of ["https://mail.google.com/mail/", "https://calendar.google.com/calendar/r", "https://docs.google.com/spreadsheets/d/x", "https://drive.google.com/"]) {
+    for (const n of [0, 1, 4]) assert.equal(accountIn(withAccount(url, n)), n, `${url} ${n}`);
+  }
+});

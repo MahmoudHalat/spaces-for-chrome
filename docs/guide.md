@@ -25,6 +25,7 @@
 | Find anything | Option+F, then type |
 | Put idle tabs to sleep | The moon, or Option+Z |
 | Close Claude's finished groups | **Close done**, or Option+C. Pages you've pinned are kept |
+| Open Mail, Calendar and Drive in each space's own Google account | Switch account once in Gmail inside that space, and the space remembers it. Or set it in **Edit space**. Each space keeps its own favourite tabs |
 
 Change shortcuts at `chrome://extensions/shortcuts`. Chrome allows four suggested ones, so "Previous space" starts without one.
 
@@ -52,7 +53,9 @@ These come from Chrome or macOS:
 - Chrome allows one floating window at a time. Popping out a video closes the floating helper; the docked one appears, and one click floats it again.
 - Floating docks itself when you switch to another app, or when its Chrome window is minimised or closed. Chrome won't let an extension hide a floating window, and only floats one after a click, so coming back takes one click on **Float again**. To keep it floating over everything, turn off Settings → **Float only over Chrome**.
 - While floating, the docked window waits behind Chrome's, out of sight.
-- The floating helper is at least 240 px wide and at most about 80% of the screen's height. It stays in front of every app, not only Chrome.
+- Docked, Spaces is a window of its own, and Chrome can't keep it on top. So where Chrome's window would cover it, Chrome's edge moves aside.
+- The outline and bar around the floating window are Chrome's, and can't be removed.
+- The floating helper is at least 240 px wide and at most about 80% of the screen's height; its bottom fades into Chrome's list below it.
 - The title bars can't be removed or coloured.
 - It serves one Chrome window at a time: the one whose toolbar icon you clicked.
 - Undo brings back a closed tab's address, not its history or anything typed into it.

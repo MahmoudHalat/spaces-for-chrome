@@ -18,8 +18,10 @@ async function click(h, selector, modifiers = 0) {
 test("choose several pins with ⌘ and Shift, and make them open tabs in one go", async (t) => {
   const { chrome, helper: h } = await ready(sites); t.after(() => chrome.stop());
   const before = await h.look();
-  await click(h, go("Beta"), CMD); await click(h, go("Gamma"), CMD); await h.idle(200);
-  assert.equal(await h.run(`view.doc.querySelector("#picked .count").textContent`), "2 chosen");
+  await click(h, go("Beta"), CMD);
+  await h.run(`app.carousel.go(app.state.spaces.indexOf(app.space), false)`); await h.idle(150);
+  await click(h, go("Gamma"), CMD); await h.idle(200);
+  assert.equal(await h.run(`view.doc.querySelector("#picked .count").textContent`), "2 chosen", "the carousel settling where it was keeps the choice");
   assert.deepEqual((await h.look()).url, before.url, "choosing doesn't open anything");
   await click(h, go("Beta"), CMD); await click(h, go("Alpha"), CMD); await click(h, go("Docs"), SHIFT); await h.idle(200);
   assert.equal(await h.run(`view.doc.querySelector("#picked .count").textContent`), "5 chosen", "Shift takes everything from the last one chosen, the folder too");

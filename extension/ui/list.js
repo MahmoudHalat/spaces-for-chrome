@@ -131,7 +131,7 @@ export function openRow(app, tab, space, query = "") {
 /** Open tabs of a space that no pin or favourite stands for. */
 export function looseTabs(app, space) {
   const { browser, state } = app;
-  const owned = new Set([...state.favourites.map((f) => browser.tabFor(f, null, app.space)?.id), ...linksIn(space.pins).map((l) => browser.tabFor(l, space, app.space)?.id)]);
+  const owned = new Set([...state.favourites.map((f) => browser.tabFor(f, null, space)?.id), ...linksIn(space.pins).map((l) => browser.tabFor(l, space, app.space)?.id)]);
   return browser.tabsIn(space, app.space).filter((t) => !owned.has(t.id));
 }
 

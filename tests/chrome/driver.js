@@ -33,7 +33,7 @@ export async function launch({ profile = fs.mkdtempSync(path.join(os.tmpdir(), "
   const preferences = path.join(profile, "Default", "Preferences");
   if (!fs.existsSync(preferences)) fs.writeFileSync(preferences, JSON.stringify({ browser: { theme: { color_scheme: dark ? 2 : 1 } }, signin: { allowed: false } }));
   const chrome = spawn(CHROME, [`--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check", "--use-mock-keychain", "--disable-sync", "--remote-debugging-pipe", "--enable-unsafe-extension-debugging",
-    "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding", "--disable-background-timer-throttling", ...args, ...(headful ? [] : ["--headless=new", "--screen-info={1600x1000}", "--window-size=1100,760"]), ...(restore ? ["--restore-last-session"] : ["about:blank"])], { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"] });
+    "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding", "--disable-background-timer-throttling", "--host-resolver-rules=MAP *.google.com 127.0.0.1:9, MAP google.com 127.0.0.1:9", ...args, ...(headful ? [] : ["--headless=new", "--screen-info={1600x1000}", "--window-size=1100,760"]), ...(restore ? ["--restore-last-session"] : ["about:blank"])], { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"] });
   const exited = new Promise((done) => chrome.on("exit", done));
   process.on("exit", () => chrome.kill("SIGKILL"));
 
@@ -98,7 +98,7 @@ export async function launch({ profile = fs.mkdtempSync(path.join(os.tmpdir(), "
       const session = await attach(target.targetId);
       await until("the helper to be ready", () => run(session, `document.documentElement.dataset.ready==="true"`).catch(() => false));
       const h = (code) => run(session, code);
-      const at = (selector) => h(`(()=>{const e=typeof ${JSON.stringify(selector)}==="string"?(${selector.startsWith("(") ? selector : `document.querySelector(${JSON.stringify(selector)})`}):null;if(!e)throw new Error("nothing at "+${JSON.stringify(selector)});e.scrollIntoView({block:"nearest",behavior:"instant"});const b=e.getBoundingClientRect();return {x:b.left+b.width/2,y:b.top+b.height/2,w:b.width,h:b.height,left:b.left,top:b.top}})()`);
+      const at = (selector) => h(`(()=>{const e=typeof ${JSON.stringify(selector)}==="string"?(${selector.startsWith("(") ? selector : `document.querySelector(${JSON.stringify(selector)})`}):null;if(!e)throw new Error("nothing at "+${JSON.stringify(selector)});for(let d=e.closest("details:not([open])");d;d=d.parentElement.closest("details:not([open])"))d.open=true;e.scrollIntoView({block:"nearest",behavior:"instant"});const b=e.getBoundingClientRect();return {x:b.left+b.width/2,y:b.top+b.height/2,w:b.width,h:b.height,left:b.left,top:b.top}})()`);
       const mouse = (type, x, y, more = {}) => send("Input.dispatchMouseEvent", { type, x, y, ...more }, session);
       const tools = {
         session, run: h, at, mouse,

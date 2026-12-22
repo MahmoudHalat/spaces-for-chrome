@@ -3,7 +3,7 @@
 //
 //   Link   {id, type: "link", title, url}
 //   Folder {id, type: "folder", title, open, children: [Link | Folder]}
-//   Space  {id, name, icon (one emoji), color (a Chrome group colour), pins: [Link | Folder]}
+//   Space  {id, name, icon (one emoji), color (a Chrome group colour), google (which signed-in Google account: 0, 1, …, or null), pins: [Link | Folder]}
 //   State  {version: 1, createdAt, lastBackupAt, currentId, spaces: [Space], favourites: [Link]}
 import { isSafe } from "./links.js";
 import { readMark } from "./claude.js";
@@ -20,7 +20,7 @@ const tidy = (name) => String(name ?? "").replace(/\s+/g, " ").trim().slice(0, 6
 const fold = (name) => tidy(name).toLocaleLowerCase();
 
 export function empty(now = Date.now()) {
-  const space = { id: newId(), name: "General", icon: "🌎", color: "blue", pins: [] };
+  const space = { id: newId(), name: "General", icon: "🌎", color: "blue", google: null, pins: [] };
   return { version: VERSION, createdAt: now, lastBackupAt: null, currentId: space.id, spaces: [space], favourites: [] };
 }
 
@@ -80,12 +80,13 @@ export function freeName(state, name) {
 export function addSpace(state, { name, icon = "📁", color, pins = [], id = newId() }) {
   const next = copy(state);
   const free = COLORS.find((c) => !next.spaces.some((s) => s.color === c)) ?? COLORS[next.spaces.length % COLORS.length];
-  next.spaces.push({ id, name: checkName(state, name), icon: isEmoji(icon) ? icon : "📁", color: COLORS.includes(color) ? color : free, pins: copy(pins) });
+  next.spaces.push({ id, name: checkName(state, name), icon: isEmoji(icon) ? icon : "📁", color: COLORS.includes(color) ? color : free, google: null, pins: copy(pins) });
   return next;
 }
 
-export function editSpace(state, id, { name, icon, color }) {
+export function editSpace(state, id, { name, icon, color, google }) {
   const next = copy(state), space = spaceIn(next, id);
+  if (google !== undefined) space.google = google === null || (Number.isInteger(google) && google >= 0 && google < 20) ? google : fail("That isn't a Google account number");
   if (name !== undefined) space.name = checkName(state, name, id);
   if (icon !== undefined) space.icon = isEmoji(icon) ? icon : fail("Pick one emoji");
   if (color !== undefined) space.color = COLORS.includes(color) ? color : fail("Pick one of the colours");
@@ -205,7 +206,7 @@ export function validate(value) {
     const state = { version: VERSION, createdAt: Number(value.createdAt) || Date.now(), lastBackupAt: Number(value.lastBackupAt) || null, currentId: null, spaces: [], favourites: list(value.favourites, "the favourites list").map((n) => node(n, 1, true)) };
     for (const s of list(value.spaces, "the list of spaces")) {
       if (!COLORS.includes(s?.color)) fail("a space has an unknown colour");
-      state.spaces.push({ id: id(s.id), name: checkName(state, s.name), icon: isEmoji(s.icon) ? s.icon : "📁", color: s.color, pins: list(s.pins, "a space's list").map((n) => node(n, 1, false)) });
+      state.spaces.push({ id: id(s.id), name: checkName(state, s.name), icon: isEmoji(s.icon) ? s.icon : "📁", color: s.color, google: Number.isInteger(s.google) && s.google >= 0 && s.google < 20 ? s.google : null, pins: list(s.pins, "a space's list").map((n) => node(n, 1, false)) });
     }
     if (!state.spaces.length) fail("it has no spaces");
     state.currentId = state.spaces.some((s) => s.id === value.currentId) ? value.currentId : state.spaces[0].id;
