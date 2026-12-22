@@ -34,6 +34,11 @@ export function row(app, { title, url, tab = null, query = "", key, buttons = []
   const go = el("button", "go", null, { type: "button", title: asleep ? `${title} (asleep)` : title });
   if (tab?.active) go.setAttribute("aria-current", "page");
   go.append(siteIcon(app, title, url, tab), marked(title, query));
+  if (asleep) {
+    const moon = el("span", "asleep", null, { title: "Asleep\nWakes up when you click it" });
+    moon.append(svg("moon"));
+    go.append(moon);
+  }
   go.addEventListener("click", (event) => {
     if ((event.metaKey || event.shiftKey) && (data.node || data.tab)) {
       event.preventDefault();

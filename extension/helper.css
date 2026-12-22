@@ -131,8 +131,10 @@ body.dragging #favs.empty { display: grid; height: 38px; border-radius: 9px; bac
 .go { display: flex; flex: 1; align-items: center; gap: 9px; min-width: 0; height: 100%; padding: 0 4px 0 9px; border-radius: 8px; text-align: left; }
 .row.on { color: var(--ink); font-weight: 510; }
 #hits .row.on { background: var(--card); box-shadow: 0 1px 2px oklch(0 0 0 / .18); }
-.faded .t { color: var(--quiet); }
-.faded .ic { opacity: .55; filter: saturate(.5); }
+/* Every row stays fully readable; a small moon marks a tab that is asleep. ("faded" only marks a pin with no open tab, or one asleep.) */
+.asleep { display: grid; flex: none; place-items: center; width: 16px; height: 16px; margin-left: -4px; color: var(--quiet); }
+.asleep svg { width: 12px; height: 12px; }
+.row:hover .asleep, .row:focus-within .asleep { display: none; }
 .x { display: none; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 6px; color: var(--quiet); }
 .x svg { width: 14px; height: 14px; }
 .x:hover { background: var(--fill-2); color: var(--text); }
