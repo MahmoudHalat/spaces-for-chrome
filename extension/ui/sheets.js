@@ -129,6 +129,7 @@ export function settings(app) {
     choice("Side", [["left", "Left"], ["right", "Right"]], o.side, (side) => { set({ side }); app.windows.lineUp(); }),
     toggle("Follow Chrome", o.follow, (follow) => { set({ follow }); if (follow) app.windows.learn(); }),
     toggle("Open when Chrome starts", o.openAtStart, (openAtStart) => set({ openAtStart })),
+    toggle("Float only over Chrome", o.onlyWithChrome, (onlyWithChrome) => set({ onlyWithChrome }), "Docks when you switch to another app"),
     button("Line up with Chrome", () => app.windows.lineUp()),
     el("h2", "", "Spaces and links"),
     button("New space", () => spaceEditor(app, null, again)),
@@ -247,13 +248,19 @@ export function confirmSheet(app, title, text, action) {
 
 function filePicker(label, run, first = true) {
   const line = el("label", "wide main file", label), input = el("input", "", null, { type: "file", accept: ".json,application/json" });
+  // The file window takes focus from Chrome; floating mustn't dock because of it.
+  input.addEventListener("click", () => { app_choosing(true); });
+  input.addEventListener("cancel", () => app_choosing(false));
   if (first) input.dataset.first = "";
-  input.addEventListener("change", async () => { if (input.files[0]) run(await input.files[0].text()); });
+  input.addEventListener("change", async () => { app_choosing(false); if (input.files[0]) run(await input.files[0].text()); });
   line.append(input);
   return line;
 }
 
 const ICONS_NOTE = "Opens each site once in a minimised window, so Chrome saves its icon. Spaces itself downloads nothing. The sites see a visit, and it appears in your history.";
+let chooser = null;
+export const watchChoosing = (app) => { chooser = app; };
+const app_choosing = (on) => { if (chooser) chooser.choosingFile = on; };
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const ARC_FOLDER = "~/Library/Application Support/Arc";
 

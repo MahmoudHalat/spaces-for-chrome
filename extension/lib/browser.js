@@ -455,7 +455,7 @@ export class Browser {
 
   /**
    * Visits sites once, in a minimised window of their own, so Chrome saves their icons. Spaces itself downloads
-   * nothing: Chrome loads the page as if he had opened it. @returns the addresses whose site gave an icon
+   * nothing: Chrome loads the page as if he had opened it. @returns {{url, page}[]} each site that gave an icon, and the page it ended up on
    */
   async loadIcons(urls, onProgress) {
     const window = await attempt(() => chrome.windows.create({ state: "minimized", focused: false }));
@@ -469,7 +469,7 @@ export class Browser {
           for (let t = 0; tab && t < 50; t++) {
             const now = await attempt(() => chrome.tabs.get(tab.id));
             if (!now) break;
-            if (now.favIconUrl) { got.push(url); break; }
+            if (now.favIconUrl) { got.push({ url, page: now.url }); break; }
             if (now.status === "complete" && t > 15) break;
             await wait(200);
           }

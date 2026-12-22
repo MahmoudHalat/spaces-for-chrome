@@ -32,7 +32,8 @@ test("floating: covers Chrome's list, follows it, comes back where it was", asyn
   assert.match(await h.run(`view.doc.getElementById("notices").textContent`), /Float over Chrome/);
   await h.click(`(view.doc.querySelector(".notice .link"))`); await wait(1200);
   let w = await wins(h);
-  assert.ok(w.floating, "floating"); assert.equal(w.docked.state, "minimized");
+  assert.ok(w.floating, "floating");
+  assert.ok(w.docked.state === "normal" && w.docked.x > w.main.x && w.docked.x + w.docked.w < w.main.x + w.main.w && w.docked.y > w.main.y && w.docked.y + w.docked.h < w.main.y + w.main.h, `the docked window waits behind Chrome's: ${JSON.stringify(w)}`);
   assert.deepEqual([w.floating.x, w.floating.y], [w.main.x, w.main.y + 44]);
   await h.run(`chrome.windows.update(app.windowId,{left:320,top:80}).then(()=>1)`); await wait(900);
   w = await wins(h);

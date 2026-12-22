@@ -8,10 +8,12 @@ import * as menus from "./menus.js";
 
 /** The site's icon if Chrome has one, otherwise its first letter. */
 export function siteIcon(app, title, url, tab) {
-  if (!tab?.favIconUrl && !app.seenHosts.has(host(url))) return el("span", "ic letter", ([...title.trim()][0] ?? "•").toUpperCase());
+  // Chrome keeps each icon under the exact page it was seen on, so a pin uses the page where its site's icon was seen.
+  const seen = app.iconPages.get(host(url));
+  if (!tab?.favIconUrl && !seen) return el("span", "ic letter", ([...title.trim()][0] ?? "•").toUpperCase());
   const holder = el("span", "ic"), image = el("img", "", null, { alt: "" });
   // `v` changes when the site's icon does, so an old one isn't shown from the cache.
-  const query = new URLSearchParams({ size: "32", pageUrl: tab ? addressOf(tab) : url, v: `${tab?.favIconUrl?.length ?? 0}${tab?.favIconUrl?.slice(-24) ?? ""}` });
+  const query = new URLSearchParams({ size: "32", pageUrl: tab?.favIconUrl ? addressOf(tab) : seen ?? url, v: `${tab?.favIconUrl?.length ?? 0}${tab?.favIconUrl?.slice(-24) ?? ""}` });
   image.src = `${chrome.runtime.getURL("/_favicon/")}?${query}`;
   holder.append(image);
   return holder;

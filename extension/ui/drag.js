@@ -59,8 +59,12 @@ function mark(target) {
     : { left: `${(target.side === "left" ? box.left - 3 : box.right + 3) - 1}px`, top: `${box.top + 4}px`, width: "2px", height: `${box.height - 8}px` });
 }
 
-/** @param {(source: {kind: "node"|"tab", id: string}, target: object) => void} onDrop */
-export function watchDrags(element, onDrop, onEnd) {
+/**
+ * @param {(source: {kind: "node"|"tab", id: string}, target: object) => void} onDrop
+ * @param {(from: Element, to: Element) => void} onSweep holding Shift and dragging across rows selects them instead
+ */
+export function watchDrags(element, onDrop, onEnd, onSweep) {
+  let sweeping = null;
   let source = null, from = null, start = null, ghost = null, target = null, scroller = 0, at = null;
 
   function aim() {
@@ -99,12 +103,24 @@ export function watchDrags(element, onDrop, onEnd) {
 
   element.addEventListener("pointerdown", (event) => {
     if (event.button !== 0 || event.target.closest(".x")) return;
-    from = event.target.closest("[data-node], [data-tab]");
+    const row = event.target.closest("[data-node], [data-tab]");
+    if (row && event.shiftKey) {
+      sweeping = { from: row, pointer: event.pointerId };   // a Shift-click, unless it moves onto another row
+      return;
+    }
+    from = row;
     if (!from) return;
     source = from.dataset.node ? { kind: "node", id: from.dataset.node } : { kind: "tab", id: from.dataset.tab };
     start = { x: event.clientX, y: event.clientY, pointer: event.pointerId };
   });
   element.addEventListener("pointermove", (event) => {
+    if (sweeping && event.pointerId === sweeping.pointer) {
+      const over = view.doc.elementFromPoint(event.clientX, event.clientY)?.closest("[data-node], [data-tab]");
+      if (!over || over === (sweeping.last ?? sweeping.from)) return;
+      if (!sweeping.last) element.setPointerCapture(event.pointerId);
+      onSweep(sweeping.from, (sweeping.last = over));
+      return;
+    }
     if (!source || event.pointerId !== start.pointer) return;
     if (!dragging) {
       if (Math.hypot(event.clientX - start.x, event.clientY - start.y) < 6) return;
@@ -120,7 +136,18 @@ export function watchDrags(element, onDrop, onEnd) {
     const push = !box ? 0 : event.clientY < box.top + 28 ? -7 : event.clientY > box.bottom - 28 ? 7 : 0;
     if (push) scroller = setInterval(() => { page.scrollBy(0, push); aim(); }, 16);
   });
-  element.addEventListener("pointerup", () => finish(true));
+  element.addEventListener("pointerup", () => {
+    if (sweeping) {
+      // After a sweep, the click that follows isn't a click.
+      if (sweeping.last) {
+        const swallow = (e) => { e.stopPropagation(); e.preventDefault(); }, doc = view.doc;
+        doc.addEventListener("click", swallow, { capture: true, once: true });
+        setTimeout(() => doc.removeEventListener("click", swallow, { capture: true }), 50);
+      }
+      return void (sweeping = null);
+    }
+    finish(true);
+  });
   element.addEventListener("pointercancel", () => finish(false));
   return { cancel: () => finish(false) };
 }

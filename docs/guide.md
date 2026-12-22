@@ -18,7 +18,7 @@
 | Add, edit or delete a space | Right-click an emoji, or use ⋯ beside the space's name |
 | Pin a tab | Point at it and click the pin, or drag it up |
 | Unpin | Point at the pin and click the crossed-out pin. The tab stays open |
-| Choose several | ⌘-click rows, or Shift-click for everything in between. Then make them open tabs, unpin, pin, close or move them, or drag them together |
+| Choose several | ⌘-click rows. Shift-click selects everything from your current tab or last choice, and Shift-drag selects every row you cross. Then make them open tabs, unpin, pin, close or move them, or drag them together |
 | Make a folder | ⋯ beside the space's name. Drag pins into it |
 | Move something to another space | Drag it onto that space's emoji |
 | Add a favourite | Drag a tab or pin to the top row |
@@ -50,7 +50,8 @@ These come from Chrome or macOS:
 
 - Floating needs one click each time Chrome starts.
 - Chrome allows one floating window at a time. Popping out a video closes the floating helper; the docked one appears, and one click floats it again.
-- Floating docks itself when its Chrome window is minimised or closed, so it never floats over other apps without Chrome.
+- Floating docks itself when you switch to another app, or when its Chrome window is minimised or closed. Chrome won't let an extension hide a floating window, and only floats one after a click, so coming back takes one click on **Float again**. To keep it floating over everything, turn off Settings → **Float only over Chrome**.
+- While floating, the docked window waits behind Chrome's, out of sight.
 - The floating helper is at least 240 px wide and at most about 80% of the screen's height. It stays in front of every app, not only Chrome.
 - The title bars can't be removed or coloured.
 - It serves one Chrome window at a time: the one whose toolbar icon you clicked.

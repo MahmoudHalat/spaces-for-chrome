@@ -98,7 +98,7 @@ export async function launch({ profile = fs.mkdtempSync(path.join(os.tmpdir(), "
       const session = await attach(target.targetId);
       await until("the helper to be ready", () => run(session, `document.documentElement.dataset.ready==="true"`).catch(() => false));
       const h = (code) => run(session, code);
-      const at = (selector) => h(`(()=>{const e=typeof ${JSON.stringify(selector)}==="string"?(${selector.startsWith("(") ? selector : `document.querySelector(${JSON.stringify(selector)})`}):null;if(!e)throw new Error("nothing at "+${JSON.stringify(selector)});const b=e.getBoundingClientRect();return {x:b.left+b.width/2,y:b.top+b.height/2,w:b.width,h:b.height,left:b.left,top:b.top}})()`);
+      const at = (selector) => h(`(()=>{const e=typeof ${JSON.stringify(selector)}==="string"?(${selector.startsWith("(") ? selector : `document.querySelector(${JSON.stringify(selector)})`}):null;if(!e)throw new Error("nothing at "+${JSON.stringify(selector)});e.scrollIntoView({block:"nearest",behavior:"instant"});const b=e.getBoundingClientRect();return {x:b.left+b.width/2,y:b.top+b.height/2,w:b.width,h:b.height,left:b.left,top:b.top}})()`);
       const mouse = (type, x, y, more = {}) => send("Input.dispatchMouseEvent", { type, x, y, ...more }, session);
       const tools = {
         session, run: h, at, mouse,
@@ -177,7 +177,7 @@ export function sample(sites) {
 export async function ready(sites, { state = sample(sites), tabs = [["Work", "cyan", ["alpha", "one", "two"]], ["Home", "blue", ["maps", "three"]]], options = { place: "dock" }, ...how } = {}) {
   const chrome = await launch(how);
   try {
-  await chrome.worker(`(async()=>{await chrome.storage.local.set(${JSON.stringify({ state, options, adoptAsked: true })});const w=(await chrome.windows.getAll({windowTypes:["normal"]}))[0].id,old=(await chrome.tabs.query({windowId:w})).map(t=>t.id);for(const [title,color,urls] of ${JSON.stringify(tabs.map(([t, c, s]) => [t, c, s.map((x) => sites.url(...[x].flat()))]))}){const ids=[];for(const url of urls)ids.push((await chrome.tabs.create({windowId:w,url,active:false})).id);const g=await chrome.tabs.group({tabIds:ids,createProperties:{windowId:w}});await chrome.tabGroups.update(g,{title,color,collapsed:title!=="Work"})}const first=(await chrome.tabs.query({windowId:w})).find(t=>!old.includes(t.id));if(first){await chrome.tabs.update(first.id,{active:true});await chrome.tabs.remove(old)}})()`);
+  await chrome.worker(`(async()=>{await chrome.storage.local.set(${JSON.stringify({ state, options, adoptAsked: true })});const w=(await chrome.windows.getAll({windowTypes:["normal"]}))[0].id,old=(await chrome.tabs.query({windowId:w})).map(t=>t.id);for(const [title,color,urls] of ${JSON.stringify(tabs.map(([t, c, s]) => [t, c, s.map((x) => sites.url(...[x].flat()))]))}){const ids=[];for(const url of urls)ids.push((await chrome.tabs.create({windowId:w,url,active:false})).id);const g=await chrome.tabs.group({tabIds:ids,createProperties:{windowId:w}});await chrome.tabGroups.update(g,{title,color,collapsed:title!=="Work"})}const first=(await chrome.tabs.query({windowId:w})).find(t=>!old.includes(t.id));if(first){await chrome.tabs.update(first.id,{active:true});for(const id of old)await chrome.tabs.remove(id).catch(()=>{})}})()`);
     return { chrome, helper: await chrome.openHelper() };
   } catch (error) {
     await chrome.stop();

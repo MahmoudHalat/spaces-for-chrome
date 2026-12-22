@@ -6,7 +6,7 @@ test.after(() => sites.stop());
 const page = `view.doc.querySelectorAll(".page")[app.state.spaces.indexOf(app.space)]`;
 const rowNamed = (n) => `([...${page}.querySelectorAll(".row")].find(r=>r.querySelector(".t").textContent===${JSON.stringify(n)}))`;
 const go = (n) => `(${rowNamed(n)}.querySelector(".go"))`;
-const bar = (label) => `([...view.doc.querySelectorAll("#picked button")].find(b=>b.textContent===${JSON.stringify(label)}))`;
+const bar = (label) => `([...view.doc.querySelectorAll("#picked button")].find(b=>b.getAttribute("aria-label")===${JSON.stringify(label)}))`;
 const CMD = 4, SHIFT = 8;
 async function click(h, selector, modifiers = 0) {
   const p = await h.at(selector);
@@ -22,7 +22,10 @@ test("choose several pins with ⌘ and Shift, and make them open tabs in one go"
   assert.equal(await h.run(`view.doc.querySelector("#picked .count").textContent`), "2 chosen");
   assert.deepEqual((await h.look()).url, before.url, "choosing doesn't open anything");
   await click(h, go("Beta"), CMD); await click(h, go("Alpha"), CMD); await click(h, go("Docs"), SHIFT); await h.idle(200);
-  assert.equal(await h.run(`view.doc.querySelector("#picked .count").textContent`), "5 chosen", "Shift takes everything in between, the folder too");
+  assert.equal(await h.run(`view.doc.querySelector("#picked .count").textContent`), "5 chosen", "Shift takes everything from the last one chosen, the folder too");
+  await click(h, go("Clients"), SHIFT); await h.idle(100);
+  assert.equal(await h.run(`view.doc.querySelector("#picked .count").textContent`), "2 chosen", "a second Shift-click keeps the same starting point, as in Finder");
+  await click(h, go("Docs"), SHIFT); await h.idle(100);
   await h.click(bar("Make open tabs")); await h.idle(900);
   let s = await h.look();
   assert.deepEqual(await h.run(`app.space.pins.map(p=>p.title)`), [], "a chosen folder takes its pins along");
@@ -43,7 +46,7 @@ test("dragging several chosen rows moves them all; tabs can be chosen, pinned an
   let s = await h.look();
   assert.ok(s.open.some((n) => n.startsWith("beta")) && s.open.some((n) => n.startsWith("gamma")), JSON.stringify(s.open));
   await click(h, go("one"), CMD); await click(h, go("two"), CMD); await h.idle(100);
-  await h.click(bar("Move…")); await h.click(`([...view.doc.querySelectorAll("#menu button")].find(b=>b.textContent.includes("Home")))`); await h.idle(800);
+  await h.click(bar("Move to another space")); await h.click(`([...view.doc.querySelectorAll("#menu button")].find(b=>b.textContent.includes("Home")))`); await h.idle(800);
   s = await h.look();
   assert.deepEqual([s.space, s.open.some((n) => /^(one|two)/.test(n))], ["Work", false], "moved to Home without following them");
   assert.equal(await h.run(`chrome.tabs.query({}).then(async ts=>{const [g]=await chrome.tabGroups.query({title:"Home"});return ts.filter(t=>t.groupId===g.id&&/one|two/.test(t.url)).length})`), 2);
@@ -65,7 +68,7 @@ test("the floating window docks when its Chrome window is minimised, and goes wh
 
 test("loading icons visits each missing site once, out of sight, and leaves no trace in the tabs", async (t) => {
   const { chrome, helper: h } = await ready(sites, { tabs: [["Work", "cyan", ["alpha"]]] }); t.after(() => chrome.stop());
-  await h.run(`chrome.storage.local.set({seenHosts:[]}).then(()=>{app.seenHosts=new Set()})`);
+  await h.run(`chrome.storage.local.set({iconPages:{}}).then(()=>{app.iconPages=new Map()})`);
   const missing = await h.run(`app.iconsMissing().length`), before = await h.look();
   assert.equal(missing, 7, "one visit per site, not per link");
   await h.click("#gear"); await h.click(`([...view.doc.querySelectorAll("#sheet button")].find(b=>b.textContent==="Load missing site icons"))`); await wait(200);
@@ -75,8 +78,27 @@ test("loading icons visits each missing site once, out of sight, and leaves no t
   const s = await h.look();
   assert.deepEqual([s.tabs, s.groups], [before.tabs, before.groups], "nothing new in his window");
   assert.equal(await chrome.worker(`chrome.windows.getAll().then(w=>w.length)`), 2, "the icon window is gone");
-  assert.ok(await h.run(`app.seenHosts.size`) >= 6, String(await h.run(`app.seenHosts.size`)));
+  assert.ok(await h.run(`app.iconPages.size`) >= 6, String(await h.run(`app.iconPages.size`)));
   await wait(1500);
   assert.equal(await chrome.worker(`chrome.storage.local.get("sessions").then(x=>JSON.stringify(x.sessions??[]).includes("gamma"))`), false, "those visits aren't recorded as tabs to reopen");
   assert.deepEqual(chrome.errors, []);
+});
+
+test("Shift-click from the current tab, Shift-drag across rows, and icons for every page of a site", async (t) => {
+  const state = (await import("./driver.js")).sample(sites);
+  state.spaces[0].pins.push({ id: "p-deep", type: "link", title: "Alpha deep page", url: sites.url("alpha", "deep/page") });
+  const { chrome, helper: h } = await ready(sites, { state }); t.after(() => chrome.stop());
+  await click(h, go("Docs"), SHIFT); await h.idle(150);
+  assert.equal(await h.run(`view.doc.querySelector("#picked .count").textContent`), "5 chosen", "from Alpha, the current tab, to Docs");
+  await h.key("Escape");
+  const a = await h.at(go("Beta")), b = await h.at(go("one"));
+  await h.mouse("mouseMoved", a.x, a.y); await h.mouse("mousePressed", a.x, a.y, { button: "left", clickCount: 1, modifiers: SHIFT });
+  for (let i = 1; i <= 8; i++) { await h.mouse("mouseMoved", a.x, a.y + ((b.y - a.y) * i) / 8, { button: "left", buttons: 1, modifiers: SHIFT }); await wait(20); }
+  await h.mouse("mouseReleased", b.x, b.y, { button: "left", clickCount: 1, modifiers: SHIFT }); await h.idle(150);
+  assert.deepEqual(await h.run(`[...view.doc.querySelectorAll(".row.picked .t")].map(e=>e.textContent)`), ["Beta", "Gamma", "Docs", "Alpha deep page", "one"], "Shift-drag takes every row it crosses");
+  assert.deepEqual(chrome.errors, []);
+  await h.key("Escape");
+  await h.run(`chrome.storage.local.set({iconPages:{}}).then(()=>{app.iconPages=new Map()})`);
+  await h.run(`app.loadIcons(),1`); await chrome.until("icons", () => h.run(`/Loaded icons/.test(view.doc.getElementById("toast").textContent)`), 40_000); await h.idle(300);
+  assert.equal(await h.run(`[...view.doc.querySelectorAll(".page:not([inert]) .row")].find(r=>r.querySelector(".t").textContent==="Alpha deep page").querySelector(".ic img")?.src.includes(encodeURIComponent(${JSON.stringify(sites.url("alpha"))}))`), true, "a pin on another page of a site uses the page where the icon was seen");
 });

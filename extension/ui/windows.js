@@ -11,7 +11,7 @@ const TITLE_BAR = 34;   // the floating window's own bar
 export function windows(app) {
   let floatId = null;      // the floating window, once Chrome has listed it
   let movedAt = 0;         // when we last moved it ourselves
-  let away = null, evicted = false;
+  let away = null, evicted = false, awayFromChrome = false;
   const placed = async () => (await chrome.storage.local.get("placement")).placement ?? {};
   const savePlace = async (floating) => chrome.storage.local.set({ placement: { ...(await placed()), floating } });
   const ownWindow = async () => (await chrome.windows.getCurrent()).id;
@@ -20,6 +20,8 @@ export function windows(app) {
     get floating() { return view.doc !== document; },
     /** True after a pop-out video or call took the floating slot. */
     get evicted() { return evicted; },
+    /** True after it docked because he switched to another app. */
+    get leftChrome() { return awayFromChrome; },
 
     /** Must run from a click: Chrome only opens this window for one. */
     async float() {
@@ -46,7 +48,7 @@ export function windows(app) {
       view.doc.body.className = "floating";
       watchTips(view.doc);
       app.watchWindow(popup);
-      evicted = false;
+      evicted = awayFromChrome = false;
       away = el("div", "away", "Your spaces are in the floating window.");
       const back = el("button", "wide", "Bring them back", { type: "button" });
       back.addEventListener("click", () => popup.close());
@@ -60,15 +62,13 @@ export function windows(app) {
         document.body.prepend(...parts);
         app.carousel.reset();
         view.doc = document;
-        evicted = app.options.place === "float";
+        evicted = app.options.place === "float" && !awayFromChrome;
         app.moved();
-        await chrome.runtime.sendMessage({ type: "quiet" }).catch(() => {});
-        await chrome.windows.update(await ownWindow(), { state: "normal" }).catch(() => {});
-        await chrome.runtime.sendMessage({ type: "place" }).catch(() => {});
+        await chrome.runtime.sendMessage({ type: "tuck", on: false }).catch(() => {});
         app.moved();
       });
       app.moved();
-      await chrome.windows.update(await ownWindow(), { state: "minimized" }).catch(() => {});
+      await chrome.runtime.sendMessage({ type: "tuck", on: true }).catch(() => {});
       floatId = (await chrome.windows.getAll()).find((w) => !before.has(w.id) && w.type === "normal")?.id ?? null;
       if (!floatId) return;
       if (saved) await api.follow(await chrome.windows.get(app.windowId));
@@ -81,7 +81,7 @@ export function windows(app) {
 
     setPlace(place) {
       app.setOptions({ place });
-      evicted = false;
+      evicted = awayFromChrome = false;
       if (place === "float") api.float();
       else api.dock();
     },
@@ -123,6 +123,19 @@ export function windows(app) {
     if (!main || main.state === "minimized") api.dock();
   };
   chrome.windows.onFocusChanged.addListener(checkChrome);
+
+  // Chrome won't hide or minimise a floating window, so when he switches to another app it docks instead.
+  // Floating again takes one click, because Chrome only opens a floating window for a click.
+  let leaving = 0;
+  chrome.windows.onFocusChanged.addListener((id) => {
+    clearTimeout(leaving);
+    if (id !== chrome.windows.WINDOW_ID_NONE || !api.floating || !app.options.onlyWithChrome) return;
+    leaving = setTimeout(async () => {
+      if (app.choosingFile || (await chrome.windows.getAll()).some((w) => w.focused)) return;   // a file picker, or a blink between windows
+      awayFromChrome = true;
+      api.dock();
+    }, 500);
+  });
   setInterval(checkChrome, 1000);   // Chrome doesn't announce being minimised, so look
   chrome.windows.onRemoved.addListener((id) => { if (id === app.windowId && api.floating) view.doc.defaultView.close(); });
 

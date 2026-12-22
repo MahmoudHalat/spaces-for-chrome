@@ -11,10 +11,10 @@ import { drawClaude, drawFavourites, drawHits, drawOthers, drawSpace } from "./u
 import { drawBar, fit, mark, watchBar } from "./ui/spacesbar.js";
 import { isDragging, watchDrags } from "./ui/drag.js";
 import { closeMenu, menuIsOpen, menuKeys } from "./ui/menu.js";
-import { closeSheet, HUES, importSheet, openSheetName, backUp, restoreSheet, settings, sheetIsOpen } from "./ui/sheets.js";
+import { closeSheet, HUES, importSheet, openSheetName, backUp, restoreSheet, settings, sheetIsOpen, watchChoosing } from "./ui/sheets.js";
 import { setTip, watchTips } from "./ui/tips.js";
 import { drawFloatButton, windows } from "./ui/windows.js";
-import { clearPicks, drawPicks, pick, picked } from "./ui/pick.js";
+import { clearPicks, drawPicks, pick, picked, sweep } from "./ui/pick.js";
 
 const MONTH = 30 * 24 * 3600 * 1000;
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -27,7 +27,7 @@ const app = {
   browser: new Browser(windowId, () => app.state),
   carousel: null,
   windows: null,
-  seenHosts: new Set(),
+  iconPages: new Map(),   // site → a page on it whose icon Chrome has
   reordering: false,
 
   get space() {
@@ -295,15 +295,15 @@ const app = {
   /** Hosts whose icon Chrome hasn't got yet, one address each. */
   iconsMissing() {
     const byHost = new Map();
-    for (const link of S.allLinks(app.state)) if (isSafe(link.url) && !app.seenHosts.has(host(link.url)) && !byHost.has(host(link.url))) byHost.set(host(link.url), link.url);
+    for (const link of S.allLinks(app.state)) if (isSafe(link.url) && !app.iconPages.has(host(link.url)) && !byHost.has(host(link.url))) byHost.set(host(link.url), link.url);
     return [...byHost.values()];
   },
   async loadIcons() {
     const urls = app.iconsMissing();
     if (!urls.length) return app.toast("Every site's icon is already here");
     const got = await app.browser.loadIcons(urls, (done, total) => app.toast(`Loading icons: ${done} of ${total} sites`));
-    for (const url of got) app.seenHosts.add(host(url));
-    await chrome.storage.local.set({ seenHosts: [...app.seenHosts].slice(-2000) });
+    for (const { url, page } of got) app.iconPages.set(host(url), isSafe(page) ? page : url);
+    await saveIconPages();
     app.toast(`Loaded icons for ${plural(got.length, "site")}${got.length < urls.length ? `. ${urls.length - got.length} didn't give one` : ""}`);
     draw();
   },
@@ -536,10 +536,16 @@ async function followActiveTab() {
 }
 
 function rememberIcons() {
-  const before = app.seenHosts.size;
-  for (const tab of app.browser.tabs) if (tab.favIconUrl && isSafe(tab.url)) app.seenHosts.add(host(tab.url));
-  if (app.seenHosts.size !== before) chrome.storage.local.set({ seenHosts: [...app.seenHosts].slice(-2000) });
+  let changed = false;
+  for (const tab of app.browser.tabs) {
+    if (!tab.favIconUrl || !isSafe(tab.url) || app.iconPages.get(host(tab.url))) continue;
+    app.iconPages.set(host(tab.url), tab.url);
+    changed = true;
+  }
+  if (changed) saveIconPages();
 }
+
+const saveIconPages = () => chrome.storage.local.set({ iconPages: Object.fromEntries([...app.iconPages].slice(-2000)) }).catch(() => {});
 
 function drawTheme() {
   const { look, tint, grain } = app.options;
@@ -585,7 +591,10 @@ function drawNotices() {
   const loose = app.browser.tabs.filter((t) => t.groupId === -1 && !t.pinned && isSafe(addressOf(t)));
   if (!adoptAsked && loose.length) add(`Put your ${plural(loose.length, "open tab")} in ${app.space.name}?`, "Move", () => { doneAsking(); app.browser.put(loose.map((t) => t.id), app.space).then(draw); }, doneAsking);
   if (firstRun) add("Coming from Arc?", "Import", () => importSheet(app), () => { firstRun = false; });
-  if (!app.windows.floating && app.options.place === "float") add(app.windows.evicted ? "A pop-out took its place" : "Float over Chrome's tabs", app.windows.evicted ? "Float again" : "Float", () => app.windows.float());
+  if (!app.windows.floating && app.options.place === "float") {
+    const why = app.windows.evicted ? "A pop-out took its place" : app.windows.leftChrome ? "Docked while you were in another app" : "Float over Chrome's tabs";
+    add(why, app.windows.evicted || app.windows.leftChrome ? "Float again" : "Float", () => app.windows.float());
+  }
   const since = app.state.lastBackupAt ?? app.state.createdAt;
   if (!dismissedBackup && Date.now() - since > MONTH) add("No backup in the last 30 days", "Back up", () => backUp(app), () => { dismissedBackup = true; });
   $("notices").replaceChildren(...list.slice(0, 2));
@@ -699,7 +708,7 @@ const commands = {
 // ---- Starting up
 
 async function start() {
-  const saved = await chrome.storage.local.get(["state", "options", "seenHosts", "adoptAsked", "sessions", "offer"]);
+  const saved = await chrome.storage.local.get(["state", "options", "iconPages", "adoptAsked", "sessions", "offer"]);
   const session = await chrome.storage.session.get("sessionId");
   app.options = cleanOptions(saved.options);
   const checked = saved.state === undefined ? null : S.validate(saved.state);
@@ -715,7 +724,8 @@ async function start() {
     app.state = S.empty();
     await app.save();
   }
-  app.seenHosts = new Set(saved.seenHosts ?? []);
+  app.iconPages = new Map(Object.entries(saved.iconPages ?? {}).filter(([, page]) => isSafe(page)));
+  chrome.storage.local.remove("seenHosts");   // replaced by iconPages: those sites are simply loaded again
   adoptAsked = saved.adoptAsked ?? false;
   offer = nextOffer(saved.offer ?? offer, saved.sessions ?? [], session.sessionId);
   chrome.storage.local.set({ offer }).catch(() => {});
@@ -728,10 +738,11 @@ async function start() {
     onIdle: () => draw(),
   });
   app.windows = windows(app);
+  watchChoosing(app);
   document.title = "\u200b";   // the docked window's title bar stays clean
 
   for (const id of ["home", "claude", "others", "foot", "find", "notices", "picked"]) app.carousel.listen($(id));
-  const drags = watchDrags($("home"), drop, draw);
+  const drags = watchDrags($("home"), drop, draw, (from, to) => { sweep(from, to); drawPicks(app); });
   watchBar(app);
   watchTips(document);
   app.watchWindow(window);
