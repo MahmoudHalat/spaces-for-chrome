@@ -2,17 +2,21 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { record, missing, nextOffer, countTabs, KEEP } from "../../extension/lib/sessions.js";
 const g = (title, ...urls) => ({ title, color: "blue", tabs: urls.map((url) => ({ title: url, url })) });
-test("the current session is updated in place, a new one goes on top, five are kept", () => {
+test("the current session is updated in place, a new one goes on top, the last few are kept", () => {
   let s = record([], "a", [g("X", "https://x.com/")], 1);
   s = record(s, "a", [g("X", "https://x.com/", "https://y.com/")], 2);
   assert.equal(s.length, 1); assert.equal(s[0].groups[0].tabs.length, 2);
-  for (const id of ["b", "c", "d", "e", "f"]) s = record(s, id, [g("X", "https://x.com/")], 3);
-  assert.equal(s.length, KEEP); assert.equal(s[0].id, "f");
+  for (const id of "bcdefghijklm") s = record(s, id, [g("X", "https://x.com/")], 3);
+  assert.equal(s.length, KEEP); assert.equal(s[0].id, "m");
 });
-test("an empty session never replaces a full one", () => {
-  const s = record([], "a", [g("X", "https://x.com/")], 1);
-  assert.deepEqual(record(s, "a", [], 2), s);
+test("an empty session never replaces a full one, but closing every page is remembered", () => {
+  const s = record([], "a", [g("X", "https://x.com/")], 1), none = { groups: [], seen: null };
   assert.deepEqual(record(s, "b", [g("X")], 2), s);
+  const emptied = record(s, "a", [], 2);
+  assert.deepEqual(emptied[0].groups, s[0].groups, "still there to reopen");
+  assert.deepEqual(nextOffer(none, emptied, "b"), { groups: [], seen: "a" }, "but it doesn't come back by itself");
+  assert.equal(record(emptied, "a", [], 3), emptied);
+  assert.equal(nextOffer(none, record(emptied, "a", [g("X", "https://y.com/")], 4), "b").groups.length, 1, "until a page is opened again");
 });
 const none = { groups: [], seen: null };
 test("offers the last session once, minus what's open", () => {

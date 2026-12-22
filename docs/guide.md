@@ -22,7 +22,7 @@
 | Move something to another space | Drag it onto that space's emoji |
 | Add a favourite | Drag a tab or pin to the top row |
 | Find anything | Option+F, then type |
-| Put idle tabs to sleep | The moon, or Option+Z |
+| Clean up | The broom, or Option+Z. It closes tabs that are open twice, in one space or several, and puts idle ones to sleep. **Undo** brings everything back |
 | Close Claude's finished groups | **Close done**, or Option+C. Pages you've pinned are kept. Any group that isn't a space and starts with ✅ counts as finished |
 | Open Mail, Calendar and Drive in each space's own Google account | Switch account once in Gmail inside that space, and the space remembers it. Or set it in **Edit space**. Each space keeps its own favourite tabs |
 
@@ -35,7 +35,7 @@ Settings → **Import from Arc**, then choose `StorableSidebar.json` in `~/Libra
 ## Keeping it safe
 
 - **Back up** now and then from Settings. Removing the extension from Chrome deletes its saved spaces.
-- After Chrome quits or crashes, the helper offers your last tabs back.
+- After Chrome quits, crashes or loses its last window, your tabs come back by themselves the next time it opens: the page you were on first, the rest asleep in their spaces. Pages you closed yourself stay closed. To be asked instead, turn off Settings → More → **Bring back tabs**. **Reopen earlier tabs**, in the same place, has your last ten sessions.
 - All spaces share one set of logins. For separate logins, use separate Chrome profiles, each with its own Spaces.
 
 ## Turn off Chrome's AI features
@@ -51,4 +51,5 @@ These come from Chrome or macOS:
 - Spaces is a window of its own, and Chrome can't keep it on top. So where Chrome's window would cover it, Chrome's edge moves aside.
 - The title bars can't be removed or coloured.
 - It serves one Chrome window at a time: the one whose toolbar icon you clicked.
+- Spaces can't see who a page is signed in as. **Clean up** counts two tabs as duplicates only if their address and title match, and for Google, the account too. It keeps the one used last, and never closes the current tab, one playing sound, or one of Claude's. If a site lets two tabs use different accounts and shows no sign of it in the address or title, use **Undo**.
 - Undo brings back a closed tab's address, not its history or anything typed into it.

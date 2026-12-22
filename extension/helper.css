@@ -211,12 +211,12 @@ body:has(> #sheet:not([hidden])) #toast { position: absolute; top: 6px; right: 8
 #toast button { padding: 4px 7px; border-radius: 6px; font-weight: 600; color: oklch(.85 .09 var(--hue)); }
 #toast button:hover { background: oklch(1 0 0 / .1); }
 #foot { display: flex; flex: none; align-items: center; gap: 2px; }
-#nap, #gear { display: flex; flex: none; align-items: center; justify-content: center; gap: 3px; min-width: 28px; height: 30px; padding: 0 5px; border-radius: 8px; color: var(--quiet); }
-#nap svg, #gear svg { flex: none; width: 17px; height: 17px; }
-#nap:hover, #gear:hover, #gear[aria-expanded="true"] { background: var(--fill-2); color: var(--text); }
-#nap.none { opacity: .55; }
-#nap span { font-size: 11.5px; font-variant-numeric: tabular-nums; }
-#nap span:empty { display: none; }
+#tidy, #gear { display: flex; flex: none; align-items: center; justify-content: center; gap: 3px; min-width: 28px; height: 30px; padding: 0 5px; border-radius: 8px; color: var(--quiet); }
+#tidy svg, #gear svg { flex: none; width: 17px; height: 17px; }
+#tidy:hover, #gear:hover, #gear[aria-expanded="true"] { background: var(--fill-2); color: var(--text); }
+#tidy.none { opacity: .55; }
+#tidy span { font-size: 11.5px; font-variant-numeric: tabular-nums; }
+#tidy span:empty { display: none; }
 
 #spaces { position: relative; display: flex; flex: 1; justify-content: center; min-width: 0; touch-action: none; }
 #spaces button { position: relative; display: grid; flex: none; place-items: center; width: calc(var(--place) - 2px); height: 30px; margin: 0 1px; border-radius: 8px; transition: background .15s, translate .16s; }

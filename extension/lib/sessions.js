@@ -1,14 +1,15 @@
-// Which tabs were open, kept so they can be offered back after Chrome quits or crashes.
-//   Session {id, at, groups: [{title, color, tabs: [{title, url}]}]}   newest first; title "" means tabs in no group.
+// Which tabs were open, kept so they can come back after Chrome quits or crashes.
+//   Session {id, at, groups: [{title, color, tabs: [{title, url}]}], emptied?}   newest first; title "" means tabs in no group.
+//   emptied: the user closed every page before the end, so they don't come back by themselves. They can still be reopened.
 import { isSafe, normalise, same } from "./links.js";
 
-export const KEEP = 5;
+export const KEEP = 10;
 
 export function record(sessions, id, groups, at = Date.now()) {
   const clean = groups
     .map((g) => ({ title: g.title ?? "", color: g.color, tabs: g.tabs.filter((t) => isSafe(t.url)).map(({ title, url }) => ({ title, url })) }))
     .filter((g) => g.tabs.length);
-  if (!clean.length) return sessions;
+  if (!clean.length) return sessions[0]?.id === id && !sessions[0].emptied ? [{ ...sessions[0], emptied: true }, ...sessions.slice(1)] : sessions;
   return [{ id, at, groups: clean }, ...sessions.filter((s) => s.id !== id)].slice(0, KEEP);
 }
 
@@ -29,6 +30,7 @@ export function nextOffer(offer, sessions, currentId) {
   const last = sessions.find((s) => s.id !== currentId);
   if (!last || last.id === offer.seen) return offer;
   const groups = offer.groups.map((g) => ({ ...g, tabs: [...g.tabs] }));
+  if (last.emptied) return { groups, seen: last.id };
   for (const g of last.groups) {
     const twin = groups.find((x) => x.title === g.title);
     if (!twin) groups.push(g);

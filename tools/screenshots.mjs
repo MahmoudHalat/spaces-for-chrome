@@ -53,8 +53,11 @@ async function shoot() {
       await chrome.tabs.remove(old);})()`);
     const h = await chrome.openHelper();
     await h.run(`chrome.windows.update(app.windowId,{left:360,top:60,width:1240,height:800}).then(()=>1)`);
-    await h.run(`app.loadIcons(),1`);   // visits each pinned site once, so every pin has its icon
-    await chrome.until("icons", () => h.run(`/Loaded icons|already here/.test(document.getElementById("toast").textContent)`), 90_000);
+    // Visits each pinned site once, so every pin has its icon. A site that was slow gets another go.
+    for (let i = 0; i < 3 && await h.run(`app.iconsMissing().length`); i++) {
+      await h.run(`app.loadIcons(),1`);
+      await chrome.until("icons", () => h.run(`/Loaded icons/.test(document.getElementById("toast").textContent)`), 90_000);
+    }
     await h.click(`([...document.querySelectorAll(".page:not([inert]) .row")].find(r=>r.querySelector(".t").textContent==="Spaces on GitHub").querySelector(".go"))`);
     await wait(4000);   // let the page finish loading
     const page = (await chrome.send("Target.getTargets", { filter: [{}] })).targetInfos.find((x) => x.type === "page" && x.url.startsWith(REPO));

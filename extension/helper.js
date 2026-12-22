@@ -208,12 +208,23 @@ const app = {
     draw();
   },
 
-  async sleepIdle() {
+  /** What cleaning up would do: close tabs that are open twice, and put the idle ones that are left to sleep. */
+  untidy() {
+    const twice = app.browser.duplicateTabs(app.state.spaces, app.space);
+    return { twice, idle: app.browser.idleTabs().filter((t) => !twice.includes(t)) };
+  },
+
+  async cleanUp() {
     await app.browser.read(app.state.spaces);
-    const idle = app.browser.idleTabs();
-    if (!idle.length) return app.toast("No idle tabs");
+    const { twice, idle } = app.untidy();
+    if (!twice.length && !idle.length) return app.toast("Nothing to clean up");
+    const closed = twice.length ? await app.browser.close(twice, app.space, app.state.spaces) : [];
     const slept = await app.browser.sleep(idle);
-    app.toast(`${plural(slept.length, "tab")} asleep`, () => app.browser.wake(slept));
+    const did = [twice.length && `closed ${plural(twice.length, "duplicate")}`, slept.length && `${plural(slept.length, "tab")} asleep`].filter(Boolean).join(", ");
+    app.toast(did ? did[0].toUpperCase() + did.slice(1) : "Nothing to clean up", did && (async () => {
+      await app.browser.wake(slept);
+      await app.browser.reopen(closed, app.space, app.state.spaces, { sleep: true });
+    }));
     draw();
   },
 
@@ -516,7 +527,7 @@ async function drawOnce() {
   drawClaude(app, $("claude"));
   drawOthers(app, $("others"));
   drawBar(app);
-  drawNap();
+  drawTidy();
   drawNotices();
   drawSearch();
   drawPicks(app);
@@ -575,12 +586,14 @@ function onPosition(at) {
   mark(Math.max(0, Math.min(spaces.length - 1, Math.round(at))));
 }
 
-function drawNap() {
-  const n = app.browser.idleTabs().length, label = n ? `Put ${plural(n, "idle tab")} to sleep` : "No idle tabs";
-  $("nap").classList.toggle("none", !n);
-  $("nap").lastElementChild.textContent = n || "";
-  $("nap").setAttribute("aria-label", label);
-  setTip($("nap"), `${label}\n${n ? "In every space. Frees memory; a tab wakes up when you click it. Text you typed but didn't send may be lost." : "Everything not in use is already asleep."}`);
+function drawTidy() {
+  const { twice, idle } = app.untidy(), button = $("tidy"), n = twice.length + idle.length;
+  const parts = [twice.length && `close ${plural(twice.length, "duplicate tab")}`, idle.length && `put ${plural(idle.length, "idle tab")} to sleep`].filter(Boolean);
+  const label = n ? `Clean up: ${parts.join(", ")}` : "Nothing to clean up";
+  button.classList.toggle("none", !n);
+  button.lastElementChild.textContent = n || "";
+  button.setAttribute("aria-label", label);
+  setTip(button, `${label}\n${n ? "In every space. The same page in different accounts stays open. A sleeping tab wakes when you click it. Text you typed but didn't send may be lost." : "No page is open twice, and everything not in use is asleep."}`);
 }
 
 /** Short offers under the search field. At most two at a time. */
@@ -595,7 +608,8 @@ function drawNotices() {
   if (damaged) add("Saved spaces were damaged. A copy was kept.", "Restore", () => restoreSheet(app), () => { damaged = false; });
   // Tabs that have been open since are done with, so closing one later doesn't bring the offer back.
   const back = missing(offer.groups, app.browser.tabs.map(addressOf)), count = countTabs(back);
-  if (count !== countTabs(offer.groups)) setOffer(back);
+  // While they're reopening the whole list stays, in case Chrome stops before they're recorded again.
+  if (!reopening && count !== countTabs(offer.groups)) setOffer(back);
   if (count && !reopening) add(`${plural(count, "tab")} from last time`, "Reopen", () => app.reopenTabs(offer.groups), () => setOffer([]));
   const loose = app.browser.tabs.filter((t) => t.groupId === -1 && !t.pinned && isSafe(addressOf(t)));
   if (!adoptAsked && loose.length) add(`Put your ${plural(loose.length, "open tab")} in ${app.space.name}?`, "Move", () => { doneAsking(); app.browser.put(loose.map((t) => t.id), app.space).then(draw); }, doneAsking);
@@ -615,15 +629,68 @@ function setOffer(groups) {
   chrome.storage.local.set({ offer }).catch(() => {});
 }
 
-app.reopenTabs = async (groups) => {
+/** Every tab open now, in any window, so nothing is opened twice. */
+const openNow = async () => (await chrome.tabs.query({})).filter((t) => !t.incognito).map(addressOf);
+
+/** Reopens tabs from an earlier session, leaving out those already open. resume: start with the page the user was on. */
+app.reopenTabs = async (earlier, { resume = false } = {}) => {
   if (reopening) return;
+  const offered = earlier === offer.groups;
   reopening = true;
-  drawNotices();
-  await app.browser.reopen(groups, app.space, app.state.spaces, { sleep: true, claim: true, onProgress: (done, total) => app.toast(done < total ? `Reopening ${done} of ${total}` : `Reopened ${plural(total, "tab")}`) });
-  await app.browser.applyOrder(app.state.spaces);
-  reopening = false;
-  draw();
+  try {
+    let groups = missing(earlier, await openNow());
+    const total = countTabs(groups);
+    if (!total) return app.toast("Those tabs are already open");
+    drawNotices();
+    let before = 0;
+    const bring = (list) => app.browser.reopen(list, app.space, app.state.spaces, { sleep: true, claim: true, onProgress: (done) => app.toast(before + done < total ? `Reopening ${before + done} of ${total}` : `Reopened ${plural(total, "tab")}`) });
+    if (resume) {
+      const { lastPage } = await chrome.storage.local.get("lastPage");
+      const group = groups.find((g) => g.tabs.some((t) => same(t.url, lastPage))), last = group?.tabs.find((t) => same(t.url, lastPage));
+      if (last && await pickUp({ ...group, tabs: [last] })) {
+        before = 1;
+        groups = groups.map((g) => ({ ...g, tabs: g.tabs.filter((t) => t !== last) })).filter((g) => g.tabs.length);
+      }
+      groups.sort((a, b) => (b.title === app.space.name) - (a.title === app.space.name));   // this space first
+    }
+    await bring(groups);
+    await app.browser.applyOrder(app.state.spaces);
+    if (offered) {
+      await new Promise((done) => setTimeout(done, 2500));   // by now the background has recorded them as open
+      setOffer([]);   // all of them: a page that moved, say to a sign-in page, was reopened too
+    }
+  } finally {
+    reopening = false;
+    draw();
+  }
 };
+
+/** Opens the page the user was last on in place of the blank tab Chrome starts with. @returns whether it did */
+async function pickUp(group) {
+  const blank = app.browser.activeTab;
+  if (!blank || !isBlank(blank)) return false;
+  await app.browser.reopen([group], app.space, app.state.spaces, { claim: true });
+  const tab = app.browser.tabs.find((t) => same(addressOf(t), group.tabs[0].url));
+  if (!tab) return false;
+  if (app.browser.activeTab?.id !== blank.id) return true;   // the user has gone somewhere else since
+  followUser = true;
+  await app.browser.swap(blank.id, tab.id);
+  await draw();
+  return true;
+}
+
+/** After a start, everything comes back by itself. Chrome may be restoring tabs too, so wait until it's done. */
+async function bringBack() {
+  if (!offer.groups.length) return;
+  for (let still = 0, count = -1, i = 0; still < 5 && i < 40; i++) {
+    const now = (await chrome.tabs.query({})).length;
+    still = now === count ? still + 1 : 0;
+    count = now;
+    await new Promise((done) => setTimeout(done, 250));
+  }
+  setOffer(missing(offer.groups, await openNow()));
+  if (offer.groups.length) await app.reopenTabs(offer.groups, { resume: true });
+}
 
 function drawSearch() {
   const query = $("query").value.trim().toLowerCase();
@@ -700,7 +767,7 @@ const commands = {
   "next-space": () => app.carousel.go((app.carousel.goal + 1) % app.state.spaces.length),
   "previous-space": () => app.carousel.go((app.carousel.goal + app.state.spaces.length - 1) % app.state.spaces.length),
   "close-claude": () => app.closeClaude(),
-  "sleep-idle": () => app.sleepIdle(),
+  "clean-up": () => app.cleanUp(),
   "find-tab": async () => {
     closeSheet(app);
     await chrome.windows.update((await chrome.windows.getCurrent()).id, { focused: true }).catch(() => {});
@@ -714,7 +781,7 @@ const commands = {
 
 async function start() {
   const saved = await chrome.storage.local.get(["state", "options", "iconPages", "adoptAsked", "sessions", "offer"]);
-  const session = await chrome.storage.session.get("sessionId");
+  const session = await chrome.storage.session.get(["sessionId", "fresh"]);
   app.options = cleanOptions(saved.options);
   const checked = saved.state === undefined ? null : S.validate(saved.state);
   if (checked?.ok) {
@@ -759,8 +826,8 @@ async function start() {
   window.addEventListener("keydown", (e) => { if (e.key === "Escape") drags.cancel(); }, true);
 
   $("find").prepend(svg("search"));
-  $("nap").prepend(svg("moon"));
-  $("nap").addEventListener("click", () => app.sleepIdle());
+  $("tidy").prepend(svg("broom"));
+  $("tidy").addEventListener("click", () => app.cleanUp());
   $("gear").append(svg("gear"));
   $("gear").addEventListener("click", () => (openSheetName() === "settings" ? closeSheet(app) : settings(app)));
   $("toast").lastElementChild.addEventListener("click", async () => {
@@ -835,6 +902,8 @@ async function start() {
   followUser = true;
   await draw();
   document.documentElement.dataset.ready = "true";
+  await chrome.storage.session.remove("fresh");
+  if (session.fresh && app.options.bringBack) await bringBack();
 }
 
 Object.assign(window, { app });   // for the tests, and for trying things in the console

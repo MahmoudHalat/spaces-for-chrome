@@ -97,6 +97,11 @@ export async function launch({ profile = fs.mkdtempSync(path.join(os.tmpdir(), "
       await until("the background worker's APIs", () => run(session, `typeof chrome !== "undefined" && Boolean(chrome.storage && self.dock)`).catch(() => false));
       return run(session, code);
     },
+    /** Tells Spaces that Chrome has just started, as Chrome does when Spaces is installed for good, and waits for the helper it opens. */
+    async startup() {
+      await api.worker(`chrome.runtime.onStartup.dispatch()`);
+      return api.helper();
+    },
     /** Opens the docked helper beside the main window and waits for it. */
     async openHelper() {
       await api.worker(`(async()=>{const w=(await chrome.windows.getAll({windowTypes:["normal"]}))[0];await chrome.windows.update(w.id,{left:240,top:40,width:1100,height:760});await self.dock(w.id)})()`);
@@ -139,6 +144,7 @@ export async function launch({ profile = fs.mkdtempSync(path.join(os.tmpdir(), "
         swipe: (events, on = "home") => h(`(async()=>{const e=${JSON.stringify(events)},el=()=>document.getElementById(${JSON.stringify(on)}),W=window,gaps=[];let last=0,go=true;const tick=n=>{if(last)gaps.push(n-last);last=n;if(go)W.requestAnimationFrame(tick)};W.requestAnimationFrame(tick);const t0=W.performance.now();await Promise.all(e.map(([t,x,y])=>new Promise(r=>setTimeout(()=>{const w=new W.WheelEvent("wheel",{deltaX:x,deltaY:y,bubbles:true,cancelable:true});Object.defineProperty(w,"timeStamp",{value:t0+t});el().dispatchEvent(w);r()},t))));await new Promise(r=>setTimeout(r,600));go=false;return Math.round(Math.max(...gaps))})()`),
         /** Puts a file into a file field, as if chosen in the dialog. */
         async upload(selector, file) {
+          await until("the file field", () => h(`Boolean(document.querySelector(${JSON.stringify(selector)}))`));
           const { result } = await send("Runtime.evaluate", { expression: `document.querySelector(${JSON.stringify(selector)})` }, session);
           await send("DOM.setFileInputFiles", { files: [file], objectId: result.objectId }, session);
         },

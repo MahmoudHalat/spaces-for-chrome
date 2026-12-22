@@ -34,12 +34,12 @@ test("Claude's groups: order, closing only finished ones, keeping pinned pages, 
 test("sleep: counts, skips what's in use, wakes on undo", async (t) => {
   const { chrome, helper: h } = await ready(sites, { tabs }); t.after(() => chrome.stop());
   await h.idle(600);
-  assert.equal(await h.run(`document.getElementById("nap").textContent`), "8");
-  await h.click("#nap"); await h.idle(900);
+  assert.equal(await h.run(`document.getElementById("tidy").textContent`), "8");
+  await h.click("#tidy"); await h.idle(900);
   const s = await h.look();
   assert.equal(s.asleep, 8); assert.match(s.toast, /8 tabs asleep/);
   assert.equal(await h.run(`(async()=>{for(const g of await chrome.tabGroups.query({}))if(/⌛|🔔|^Claude$/u.test(g.title)&&(await chrome.tabs.query({groupId:g.id})).some(t=>t.discarded))return "slept "+g.title;return "ok"})()`), "ok");
-  assert.equal(await h.run(`document.getElementById("nap").textContent`), "");
+  assert.equal(await h.run(`document.getElementById("tidy").textContent`), "");
   await h.click(undo); await h.idle(1200);
   assert.equal((await h.look()).asleep, 0);
 });
@@ -69,7 +69,7 @@ test("a page title can't become code, and every button explains itself", async (
   assert.ok(s.open.includes("<img src=x onerror=alert(1)>"));
   assert.equal(await h.run(`document.querySelectorAll("img:not([alt=''])").length`), 0);
   assert.equal(await h.run(`[...document.querySelectorAll("button")].filter(b=>!(b.title||b.dataset.tip||b.textContent.trim())).length`), 0);
-  const p = await h.at("#nap"); await h.mouse("mouseMoved", 100, 300); await h.mouse("mouseMoved", p.x, p.y); await h.wait?.(0);
+  const p = await h.at("#tidy"); await h.mouse("mouseMoved", 100, 300); await h.mouse("mouseMoved", p.x, p.y); await h.wait?.(0);
   await chrome.until("the label", () => h.run(`!document.getElementById("tip").hidden&&/idle/.test(document.getElementById("tip").textContent)`), 3000);
   assert.equal(await h.run(`(()=>{const b=document.getElementById("tip").getBoundingClientRect();return b.left>=0&&b.right<=innerWidth&&b.top>=0&&b.bottom<=innerHeight})()`), true);
   await h.shot("tip");

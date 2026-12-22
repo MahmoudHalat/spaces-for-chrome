@@ -141,6 +141,7 @@ export function settings(app) {
     slider("Texture", o.grain, (grain) => app.preview({ grain }), () => app.saveOptions()),
     toggle("Follow Chrome", o.follow, (follow) => set({ follow }), "Moves with Chrome's window"),
     toggle("Open when Chrome starts", o.openAtStart, (openAtStart) => set({ openAtStart })),
+    toggle("Bring back tabs", o.bringBack, (bringBack) => set({ bringBack }), "Reopens your last tabs when Chrome starts"),
     list([
       ["Line up with Chrome", () => app.lineUp()],
       ["Back up to a file", () => backUp(app)],
@@ -376,7 +377,7 @@ export async function earlierSheet(app) {
   const when = new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
   const old = sessions.filter((s) => s.id !== sessionId);
   openSheet(app, "earlier", "Reopen earlier tabs", old.length
-    ? [el("p", "", "Opens every tab that was open then, asleep until you click it."), ...old.map((s) => button(`${when.format(s.at)}: ${plural(countTabs(s.groups), "tab")}`, () => { closeSheet(app); app.reopenTabs(s.groups); }))]
+    ? [el("p", "", "Opens the tabs from then that aren't open now, asleep until you click them."), ...old.map((s) => button(`${when.format(s.at)}: ${plural(countTabs(s.groups), "tab")}`, () => { closeSheet(app); app.reopenTabs(s.groups); }))]
     : [el("p", "", "Nothing yet. Tabs are remembered each time Chrome quits or crashes.")]);
 }
 

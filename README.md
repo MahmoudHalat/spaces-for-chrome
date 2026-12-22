@@ -5,7 +5,8 @@ A tab helper for Chrome on the Mac, for people who miss Arc. It sits beside Chro
 - **Spaces** you swipe between. One swipe moves one space. Each space is an ordinary Chrome tab group.
 - **Pinned links and folders** that stay when the tab closes, Chrome quits or Chrome crashes. Favourites show in every space.
 - **Claude's tab groups** in one place: the ones that need you first, and one click to close the finished ones.
-- **Sleep** for every idle tab with one click.
+- **Everything comes back** after Chrome quits or crashes: your last page first, the rest asleep in their spaces.
+- **Clean up** with one click: closes tabs that are open twice, keeps the same page in different Google accounts, and puts idle tabs to sleep.
 - **Import from Arc**, and backups to a file.
 
 ![Spaces beside a Chrome window: favourites, pinned links and folders, open tabs, Claude's groups, and a row of spaces to swipe between](docs/images/docked.png)
@@ -13,6 +14,12 @@ A tab helper for Chrome on the Mac, for people who miss Arc. It sits beside Chro
 ![Three panels: several pins chosen at once, importing from Arc, and settings](docs/images/panels.png)
 
 *Choose several rows at once, bring everything over from Arc, and set it up your way. The spaces in these pictures are made up; the sites are real public pages.*
+
+## Coming from Arc?
+
+Arc shuts down on December 22, 2026. Spaces can bring over your spaces, pinned links, folders and favourites from the file Arc keeps on your Mac: open Settings → **Import from Arc**. You see what was found before anything is saved. Passwords and history don't come over, so export your passwords while Arc still opens. [The guide has the steps](docs/guide.md#coming-from-arc).
+
+![Arc's announcement on arc.net: "We've decided to sunset Arc on December 22, 2026"](docs/images/arc-farewell.png)
 
 ## Is it safe?
 
@@ -25,7 +32,7 @@ It can see tab titles and addresses, it makes no network requests of its own, an
 | `storage` | Keep your spaces, and the tabs from your last few sessions, on this Mac |
 | `favicon` | Show site icons that Chrome already has |
 
-It can't read or change what's on a page, and it has no analytics. Like any tab manager, it can open web addresses in tabs. It does that only for links you click, reopen or undo, and, if you choose to load site icons, for each site once in a minimised window. There are no packages and no build step: the files in [`extension/`](extension) are exactly what runs. `npm test` checks every file for the usual ways to break these rules. [SECURITY.md](SECURITY.md) lists exactly what is kept.
+It can't read or change what's on a page, and it has no analytics. Like any tab manager, it can open web addresses in tabs. It does that only for links you click, reopen or undo, for the tabs you had open when Chrome last closed (you can turn this off), and, if you choose to load site icons, for each site once in a minimised window. There are no packages and no build step: the files in [`extension/`](extension) are exactly what runs. `npm test` checks every file for the usual ways to break these rules. [SECURITY.md](SECURITY.md) lists exactly what is kept.
 
 ## Install
 

@@ -1,5 +1,6 @@
 // Runs without a window. It places the docked helper beside Chrome, and records which tabs are open
-// so they can be offered back after Chrome quits or crashes.
+// so they come back after Chrome quits or crashes.
+import { isSafe } from "./lib/links.js";
 import { record } from "./lib/sessions.js";
 import { cleanOptions } from "./lib/options.js";
 
@@ -129,13 +130,17 @@ async function openAtStart(delay = 1500) {
   const main = (await chrome.windows.getAll({ windowTypes: ["normal"] })).find((w) => !w.incognito);
   if (main) await dock(main.id);
 }
-chrome.runtime.onStartup.addListener(() => openAtStart());
+/** Chrome has just started, or opened its first window again: the helper brings the last tabs back. */
+const markFresh = () => chrome.storage.session.set({ fresh: true });
+chrome.runtime.onStartup.addListener(async () => { await markFresh(); await openAtStart(); });
 
 // On a Mac, Chrome keeps running with no windows. When the next one opens, bring the helper back too.
 chrome.windows.onCreated.addListener(async (w) => {
   if (w.type !== "normal" || w.incognito || (await getHelper())) return;
   const others = (await chrome.windows.getAll({ windowTypes: ["normal"] })).filter((o) => o.id !== w.id && !o.incognito);
-  if (!others.length) openAtStart(400);
+  if (others.length) return;
+  await markFresh();
+  await openAtStart(400);
 });
 
 chrome.commands.onCommand.addListener(async (_command, tab) => {
@@ -156,7 +161,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
 
 // ---- Recording open tabs
 
-let timer = 0;
+let timer = 0, lastPage = null;
 const closing = new Set();
 
 async function snapshot() {
@@ -170,9 +175,11 @@ async function snapshot() {
   const { sessionId = crypto.randomUUID() } = await chrome.storage.session.get("sessionId");
   const { sessions = [] } = await chrome.storage.local.get("sessions");
   if (closing.size) return;
-  const next = record(sessions, sessionId, lists), pages = (s) => JSON.stringify(s?.groups.map((g) => [g.title, g.color, g.tabs.map((t) => t.url)]));
+  const next = record(sessions, sessionId, lists), pages = (s) => JSON.stringify([s?.emptied, s?.groups.map((g) => [g.title, g.color, g.tabs.map((t) => t.url)])]);
   await chrome.storage.session.set({ sessionId, recorded: [...new Set(mine.filter((t) => /^https?:/.test(t.url)).map((t) => t.windowId))] });
   if (next !== sessions && !(sessions[0]?.id === sessionId && pages(sessions[0]) === pages(next[0]))) await chrome.storage.local.set({ sessions: next });
+  const page = mine.filter((t) => t.active && isSafe(t.url)).sort((a, b) => b.lastAccessed - a.lastAccessed)[0]?.url;
+  if (page && page !== lastPage) await chrome.storage.local.set({ lastPage: (lastPage = page) });   // where to pick up again
 }
 
 /** Waits a second for things to settle. Quitting closes tabs one by one, and those must stay in the record. */
@@ -184,7 +191,7 @@ function recordSoon() {
   }, 1000);
 }
 
-for (const event of ["onCreated", "onMoved", "onAttached", "onReplaced"]) chrome.tabs[event].addListener(recordSoon);
+for (const event of ["onCreated", "onActivated", "onMoved", "onAttached", "onReplaced"]) chrome.tabs[event].addListener(recordSoon);
 chrome.tabs.onUpdated.addListener((_id, change) => { if (change.url || change.groupId !== undefined) recordSoon(); });
 for (const event of ["onCreated", "onUpdated", "onRemoved"]) chrome.tabGroups[event].addListener(recordSoon);
 chrome.tabs.onRemoved.addListener((_id, { windowId, isWindowClosing }) => {

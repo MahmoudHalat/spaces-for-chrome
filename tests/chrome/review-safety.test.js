@@ -14,7 +14,7 @@ const urls = (h) => h.run(`chrome.tabs.query({windowId:app.windowId}).then(ts=>t
 test("a tab that hasn't connected yet is never put to sleep, so its address survives", async (t) => {
   const { chrome, helper: h } = await ready(sites, { tabs: [["Work", "cyan", ["alpha", "one"]]] }); t.after(() => chrome.stop());
   await h.run(`chrome.tabs.create({windowId:app.windowId,url:${JSON.stringify(sites.url("hang1"))},active:false}).then(()=>1)`); await h.idle(900);
-  await h.run(`app.sleepIdle()`); await wait(500);
+  await h.run(`app.cleanUp()`); await wait(500);
   assert.ok((await urls(h)).includes(sites.url("hang1")));
   h.run(`app.reopenTabs([{title:"Work",color:"cyan",tabs:[{url:${JSON.stringify(sites.url("hang2"))}},{url:${JSON.stringify(sites.url("two"))}}]}]).then(()=>1)`).catch(() => {});
   await chrome.until("reopening", () => h.run(`/Reopened 2/.test(document.getElementById("toast").textContent)`), 20_000);

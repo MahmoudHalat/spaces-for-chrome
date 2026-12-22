@@ -18,7 +18,7 @@
     "previous-space": { "description": "Previous space" },
     "find-tab": { "suggested_key": { "default": "Alt+F" }, "description": "Find a tab" },
     "close-claude": { "suggested_key": { "default": "Alt+C" }, "description": "Close finished Claude groups" },
-    "sleep-idle": { "suggested_key": { "default": "Alt+Z" }, "description": "Put idle tabs to sleep" }
+    "clean-up": { "suggested_key": { "default": "Alt+Z" }, "description": "Clean up: close duplicates, put idle tabs to sleep" }
   },
   "content_security_policy": {
     "extension_pages": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"

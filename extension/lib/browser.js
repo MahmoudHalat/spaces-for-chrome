@@ -5,6 +5,7 @@
 import { isSafe, same } from "./links.js";
 import { linksIn, COLORS } from "./state.js";
 import { readMark } from "./claude.js";
+import { duplicates } from "./duplicates.js";
 
 const NEW_TAB = /^chrome:\/\/(newtab|new-tab-page)/;
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -31,6 +32,8 @@ export const addressOf = (tab) => tab.pendingUrl || tab.url || "";
 
 /** Closing several at once spares tabs that Undo couldn't bring back (files, very long addresses) and ones pinned in Chrome itself. */
 export const mayClose = (tab) => !tab.pinned && (isSafe(addressOf(tab)) || /^(chrome|about):/.test(addressOf(tab)));
+
+const AT_ONCE = 8;   // tabs loading together while many are reopened
 
 /** A tab that hasn't reached its page yet forgets its address if it's put to sleep. */
 const canSleep = (tab) => Boolean(tab.url) && !tab.pendingUrl && tab.url !== "about:blank" && !tab.url.startsWith("chrome-extension:");
@@ -213,6 +216,15 @@ export class Browser {
     return this.tabs.filter((t) => !t.active && !t.discarded && !t.audible && t.status !== "unloaded" && !busy.has(t.groupId) && canSleep(t));
   }
 
+  /** Tabs open twice, in this space or another. Claude's groups are left alone, and so are tabs pinned in Chrome. */
+  duplicateTabs(spaces, current) {
+    const claude = new Set(this.claudeGroups().map((c) => c.group.id)), owned = new Set(Object.values(this.pinTabs));
+    return duplicates(this.tabs.filter((t) => !t.pinned && !claude.has(t.groupId)).map((tab) => {
+      const space = this.spaceOfTab(tab, spaces) ?? (tab.groupId === -1 ? current : null);
+      return { tab, place: space?.id ?? tab.groupId, google: space?.google ?? null, owned: owned.has(tab.id) };
+    }));
+  }
+
   // ---- Pins
 
   link(linkId, tabId) {
@@ -285,6 +297,12 @@ export class Browser {
     this.movedAt = Date.now();
     this.expected = tabId;
     await attempt(() => chrome.tabs.update(tabId, { active: true }));
+  }
+
+  /** Shows a tab in place of a blank one. */
+  async swap(blankId, tabId) {
+    await this.goTo(tabId);
+    await attempt(() => chrome.tabs.remove(blankId));
   }
 
   /** Puts tabs in a space, making its group if there isn't one. One at a time, so a space never gets two groups. */
@@ -410,7 +428,7 @@ export class Browser {
   }
 
   /**
-   * Opens tabs again in their groups, in the background, three at a time.
+   * Opens tabs again in their groups, in the background, a few at a time.
    * @param {{spaceId?, title, color, tabs: {url, linkId?}[]}[]} list
    * @param {{sleep?: boolean, claim?: boolean, onProgress?: (done: number, total: number) => void}} how sleep: put each to sleep once it has loaded; claim: let pins recognise them
    */
@@ -421,9 +439,9 @@ export class Browser {
     for (const entry of list) {
       const space = spaces.find((s) => s.id === entry.spaceId) ?? (entry.title ? spaces.find((s) => s.name === entry.title) : current);
       const tabs = entry.tabs.filter((t) => isSafe(t.url));
-      for (let i = 0; i < tabs.length; i += 3) {
+      for (let i = 0; i < tabs.length; i += AT_ONCE) {
         const made = [];
-        for (const { url, linkId } of tabs.slice(i, i + 3)) {
+        for (const { url, linkId } of tabs.slice(i, i + AT_ONCE)) {
           const tab = await attempt(() => chrome.tabs.create({ windowId: this.windowId, url, active: false }));
           if (!tab) continue;
           if (linkId) this.link(linkId, tab.id);
