@@ -110,6 +110,8 @@ export async function launch({ profile = fs.mkdtempSync(path.join(os.tmpdir(), "
     async helper() {
       const target = await until("the helper", async () => (await targets()).find((t) => t.type === "page" && t.url.includes(`${extensionId}/helper.html`)), 12_000);
       const session = await attach(target.targetId);
+      // Chrome follows the Mac's own light or dark setting here, so the one the test asked for is set on the page.
+      await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: dark ? "dark" : "light" }] }, session);
       await until("the helper to be ready", () => run(session, `document.documentElement.dataset.ready==="true"`).catch(() => false));
       const h = (code) => run(session, code);
       const at = (selector) => h(`(()=>{const e=typeof ${JSON.stringify(selector)}==="string"?(${selector.startsWith("(") ? selector : `document.querySelector(${JSON.stringify(selector)})`}):null;if(!e)throw new Error("nothing at "+${JSON.stringify(selector)});for(let d=e.closest("details:not([open])");d;d=d.parentElement.closest("details:not([open])"))d.open=true;e.scrollIntoView({block:"nearest",behavior:"instant"});const b=e.getBoundingClientRect();return {x:b.left+b.width/2,y:b.top+b.height/2,w:b.width,h:b.height,left:b.left,top:b.top}})()`);
