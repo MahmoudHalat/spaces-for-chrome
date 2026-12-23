@@ -26,7 +26,7 @@
 | Find anything | Option+F, then type |
 | Clean up | The broom, or Option+Z. It closes tabs that are open twice, in one space or several, and puts idle ones to sleep. **Undo** brings everything back |
 | Close Claude's finished groups | **Close done**, or Option+C. Pages you've pinned are kept. Any group that isn't a space and starts with ✅ counts as finished |
-| Open Mail, Calendar and Drive in each space's own Google account | Switch account once in Gmail inside that space, and the space remembers it. Or set it in **Edit space**. Each space keeps its own favourite tabs |
+| Open Mail, Calendar, Drive and Meet in each space's own Google account | Switch account once in Gmail inside that space, and the space remembers it. Or set it in **Edit space**. Meet links from other apps, like Slack, follow it too. Each space keeps its own favourite tabs |
 
 Change shortcuts at `chrome://extensions/shortcuts`. Chrome allows four suggested ones, so "Previous space" starts without one.
 

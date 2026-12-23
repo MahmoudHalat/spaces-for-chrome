@@ -1,7 +1,7 @@
 // The helper: holds what is saved, listens to Chrome, and redraws.
 import * as S from "./lib/state.js";
 import { Browser, addressOf, keyOf, mayClose } from "./lib/browser.js";
-import { accountChosen, withAccount } from "./lib/accounts.js";
+import { accountChosen, startsMeeting, withAccount } from "./lib/accounts.js";
 import { covers, host, isSafe, same } from "./lib/links.js";
 import { countTabs, missing, nextOffer } from "./lib/sessions.js";
 import { cleanOptions } from "./lib/options.js";
@@ -868,6 +868,11 @@ async function start() {
     const was = space.google ?? null;
     app.change((s) => S.editSpace(s, space.id, { google: n }), `${space.name} now opens Google in account ${n + 1}`, (s) => S.editSpace(s, space.id, { google: was }));
   });
+  // Meet links from Slack, an email or a calendar app open in the space's account. A new meeting is caught before it's made.
+  chrome.tabs.onUpdated.addListener((id, change, tab) => {
+    const url = change.url ?? (startsMeeting(tab.pendingUrl) ? tab.pendingUrl : null);
+    if (url && tab.windowId === windowId) app.browser.arrived(tab, url, app.state.spaces, app.space);
+  });
   // A tab that was blank or loose joins once it's used.
   chrome.tabs.onUpdated.addListener((id, change, tab) => { if (change.url && tab.windowId === windowId && tab.groupId === -1 && adoptAsked && isSafe(change.url)) app.browser.adopt(id, () => app.space); });
   const left = (id, where) => {
@@ -878,6 +883,7 @@ async function start() {
     soon();
   };
   chrome.tabs.onRemoved.addListener((id, info) => {
+    app.browser.places.delete(id);
     if (info.isWindowClosing) return;
     left(id, info.windowId);
     app.browser.closed(id);

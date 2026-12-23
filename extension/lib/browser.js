@@ -6,6 +6,7 @@ import { isSafe, same } from "./links.js";
 import { linksIn, COLORS } from "./state.js";
 import { readMark } from "./claude.js";
 import { duplicates } from "./duplicates.js";
+import { meetFor } from "./accounts.js";
 
 const NEW_TAB = /^chrome:\/\/(newtab|new-tab-page)/;
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -53,6 +54,7 @@ export class Browser {
     this.opening = new Map();
     this.unclaimed = null; // tabs that pins may still recognise as theirs: "all" after a restart, or a set of ids after reopening
     this.expected = null;  // the tab that should be current, as far as we know
+    this.places = new Map(); // tabId → the page it's on, so arriving in Meet can be told from moving around in it
   }
 
   async load() {
@@ -62,6 +64,7 @@ export class Browser {
     this.tracked = map(session.tracked);
     this.lastUrls = map(local.lastUrls);
     this.unclaimed = session.pinTabs ? null : "all";
+    for (const tab of (await attempt(() => chrome.tabs.query({ windowId: this.windowId }))) ?? []) this.places.set(tab.id, addressOf(tab));
   }
 
   /** True for a moment after we switched tabs, so our own switching isn't mistaken for the user's. */
@@ -254,10 +257,23 @@ export class Browser {
 
   /** Chrome sometimes gives a sleeping tab a new id. */
   replaced(newId, oldId) {
+    if (this.places.has(oldId)) this.places.set(newId, this.places.get(oldId));
+    this.places.delete(oldId);
     for (const [linkId, tabId] of Object.entries(this.pinTabs)) if (tabId === oldId) this.link(linkId, newId);
   }
 
-  /** Goes to a pin's tab, or opens it. Clicking twice quickly still opens one tab. */
+  /** A tab went to a page. If it has just arrived in Meet from somewhere else, it goes on to the right Google account. */
+  async arrived(tab, url, spaces, current) {
+    const before = this.places.get(tab.id);
+    this.places.set(tab.id, url);
+    const space = this.spaceOfTab(tab, spaces) ?? (tab.groupId === -1 && !tab.pinned ? current : null);
+    if (!space || !/^https:\/\/meet\.(google\.com|new)(\/|\?|$)/.test(url)) return;
+    // A new tab has no page before it, but may have been opened from one.
+    const from = before && before !== "about:blank" ? before : tab.openerTabId ? addressOf((await attempt(() => chrome.tabs.get(tab.openerTabId))) ?? {}) : "";
+    const better = meetFor(url, from, space.google);
+    if (better) await attempt(() => chrome.tabs.update(tab.id, { url: better }));
+  }
+
   /**
    * Goes to a pin's tab, or opens it. A favourite has a tab of its own in each space. `url` is where it opens in
    * this space, which can differ from the saved address (another Google account). Clicking twice quickly opens one tab.
@@ -444,6 +460,7 @@ export class Browser {
         for (const { url, linkId } of tabs.slice(i, i + AT_ONCE)) {
           const tab = await attempt(() => chrome.tabs.create({ windowId: this.windowId, url, active: false }));
           if (!tab) continue;
+          this.places.set(tab.id, url);   // it comes back as it was, even in another Google account
           if (linkId) this.link(linkId, tab.id);
           made.push(tab.id);
         }

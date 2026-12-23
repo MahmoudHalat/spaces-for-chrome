@@ -42,7 +42,7 @@ export async function launch({ profile = fs.mkdtempSync(path.join(os.tmpdir(), "
   const preferences = path.join(profile, "Default", "Preferences");
   if (!fs.existsSync(preferences)) fs.writeFileSync(preferences, JSON.stringify({ browser: { theme: { color_scheme: dark ? 2 : 1 } }, signin: { allowed: false } }));
   const chrome = spawn(CHROME, [`--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check", "--use-mock-keychain", "--disable-sync", "--remote-debugging-pipe", "--enable-unsafe-extension-debugging",
-    "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding", "--disable-background-timer-throttling", "--host-resolver-rules=MAP *.google.com 127.0.0.1:9, MAP google.com 127.0.0.1:9", ...args, ...(headful ? [] : ["--headless=new", "--screen-info={1600x1000}", "--window-size=1100,760"]), ...(restore ? ["--restore-last-session"] : ["about:blank"])], { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"] });
+    "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding", "--disable-background-timer-throttling", "--host-resolver-rules=MAP *.google.com 127.0.0.1:9, MAP google.com 127.0.0.1:9, MAP meet.new 127.0.0.1:9", ...args, ...(headful ? [] : ["--headless=new", "--screen-info={1600x1000}", "--window-size=1100,760"]), ...(restore ? ["--restore-last-session"] : ["about:blank"])], { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"] });
   const exited = new Promise((done) => chrome.on("exit", done));
   running.add(chrome); chrome.on("exit", () => running.delete(chrome));
 

@@ -221,14 +221,14 @@ export function spaceEditor(app, space, after = null) {
   hero.append(icon, name);
   const colours = swatches("Colour", draft.color, (color) => { draft.color = color; tint(); });
 
-  // Which Google account Mail, Calendar, Drive and Docs open in. A new space learns it on its own.
+  // Which Google account Mail, Calendar, Drive, Docs and Meet open in. A new space learns it on its own.
   let google = null;
   if (space) {
     const select = el("select", "", null, { "aria-label": "Google account" });
     select.append(new Option("First", ""), ...Array.from({ length: 6 }, (_, n) => new Option(`Account ${n + 1}`, String(n))));
     select.value = draft.google === null ? "" : String(draft.google);
     select.addEventListener("change", () => { draft.google = select.value === "" ? null : Number(select.value); });
-    google = el("label", "account-row", null, { title: "Mail, Calendar, Drive and Docs open in this account here.\nSpaces learns it when you switch account in one of them." });
+    google = el("label", "account-row", null, { title: "Mail, Calendar, Drive, Docs and Meet open in this account here.\nSpaces learns it when you switch account in one of them." });
     google.append(el("span", "", "Google account"), select);
   }
   openSheet(app, "space", space ? "Edit space" : "New space", [hero, picker, colours, google, trouble, button(space ? "Save" : "Create space", save, "wide main")], () => { if (!saving) after?.(); });

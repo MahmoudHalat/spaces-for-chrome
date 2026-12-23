@@ -1,5 +1,5 @@
 // Google numbers the accounts signed in to Chrome: /mail/u/0/ is the first, /mail/u/1/ the second, and so on.
-// A space can keep its own account, so Mail, Calendar, Drive and Docs open in that space's account.
+// A space can keep its own account, so Mail, Calendar, Drive, Docs and Meet open in that space's account.
 
 const PATHS = { "mail.google.com": "mail", "calendar.google.com": "calendar", "drive.google.com": "drive", "photos.google.com": "", "contacts.google.com": "", "keep.google.com": "", "tasks.google.com": "" };
 const isGoogle = (host) => host === "google.com" || host.endsWith(".google.com");
@@ -56,4 +56,32 @@ export function withAccount(url, n) {
     u.searchParams.set("authuser", String(n));
   }
   return u.toString();
+}
+
+const isMeet = (u) => u.protocol === "https:" && (u.hostname === "meet.google.com" || u.hostname === "meet.new");
+/** An address that starts a new meeting, and so belongs to whichever account opens it. */
+export const startsMeeting = (url) => /^https:\/\/(meet\.new(\/|\?|$)|meet\.google\.com\/new(\/|\?|$))/.test(url ?? "");
+
+/**
+ * Where a tab that has just arrived in Meet should go instead, or null to leave it. A link from another app opens in
+ * Chrome's first account, so it moves to the space's account `n`, or to that of the Google page it was clicked in.
+ * A tab already in Meet is never moved: that would drop a call, or undo the user's own choice of account.
+ * @param {string} from the page before it, or the one it was clicked in; "" if there is none
+ */
+export function meetFor(url, from, n) {
+  if (n === null || n === undefined) return null;
+  let u, before = null;
+  try {
+    u = new URL(url);
+  } catch {
+    return null;
+  }
+  try {
+    before = new URL(from);
+  } catch { /* nothing before it */ }
+  if (!isMeet(u) || (before && (isMeet(before) || before.hostname === "accounts.google.com"))) return null;
+  if (u.searchParams.has("authuser") && accountIn(url) === null && u.hostname !== "meet.new") return null;   // names an account by its email
+  const want = accountIn(from) ?? n;
+  if ((accountIn(url) ?? 0) === want) return null;
+  return withAccount(u.hostname === "meet.new" ? "https://meet.google.com/new" : url, want);
 }
