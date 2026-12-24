@@ -59,3 +59,14 @@ test("tabs changing mid-swipe don't interrupt it; colour blends; reduced motion 
   await h.idle(300);
   assert.notEqual((await h.look()).space, before);
 });
+
+test("one swipe is one space, even when Chrome stutters halfway and adds the movement together", async (t) => {
+  const { chrome, helper: h } = await ready(sites, { state: four() }); t.after(() => chrome.stop());
+  const all = events(flick, 1.5), sum = (list) => list.reduce((total, e) => total + e[1], 0);
+  const stuttered = [...all.slice(0, 10), [all[23][0] + 120, sum(all.slice(10, 24)), 0], ...all.slice(24).map(([at, x, y]) => [at + 120, x, y])];
+  await h.swipe(stuttered); await h.idle(500);
+  assert.equal((await h.look()).space, "Home", "Work → Home, not on to Play");
+  await h.swipe(stuttered.map(([at, x, y]) => [at, -x, y])); await h.idle(500);
+  assert.equal((await h.look()).space, "Work", "and back");
+  assert.deepEqual(chrome.errors, []);
+});

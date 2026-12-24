@@ -39,3 +39,40 @@ test("a nudge goes back; a slow drag past the middle steps once", () => {
   assert.equal(run(at(Array(45).fill(3))).length, 1);
 });
 test("works at 86 px wide", () => assert.equal(steps(real, 86).length, 11));
+
+// Chrome adds movement together while it's busy, and it's busiest just after a step, showing the next space's tabs.
+const swipesIn = (events) => {
+  const out = [[]];
+  events.forEach((e, i) => {
+    const p = events[i - 1], gap = p && e[0] - p[0];
+    if (p && (gap > 200 || (gap > 45 && Math.abs(e[1]) <= Math.abs(p[1]) / 2) || Math.sign(e[1]) * Math.sign(p[1]) < 0)) out.push([]);
+    out.at(-1).push(e);
+  });
+  return out.filter((s) => Math.abs(s.reduce((sum, e) => sum + e[1], 0)) > 60);
+};
+const recorded = [...swipesIn(real.filter((e) => e[0] > 350000)), ...swipesIn(real2)];
+const stutter = (swipe, from, ms) => {
+  const inside = swipe.filter(([t]) => t >= from && t < from + ms);
+  const sum = (k) => inside.reduce((total, e) => total + e[k], 0);
+  return [...swipe.filter(([t]) => t < from), [inside.at(-1)[0], sum(1), sum(2)], ...swipe.filter(([t]) => t >= from + ms)];
+};
+test("a stutter in Chrome never turns one swipe into two, wherever it falls", () => {
+  assert.equal(recorded.length, 16);
+  for (const width of [100, 170, 240]) for (const ms of [33, 50, 80, 120, 180, 250, 350, 500]) recorded.forEach((swipe, i) => {
+    for (const [t] of swipe) assert.equal(run(stutter(swipe, t, ms), width).length, 1, `swipe ${i + 1}, ${ms} ms from ${Math.round(t - swipe[0][0])} ms, ${width} px wide`);
+  });
+});
+test("a swipe finished by the timer is over: the rest of its movement isn't another", () => {
+  const reader = swipeReader(() => 240), long = Array(40).fill(9);
+  long.slice(0, 9).forEach((d, i) => reader.feed(i * 16, d, 0));
+  assert.deepEqual(reader.rest(), { step: 1 });
+  long.slice(9).forEach((d, i) => assert.ok(!reader.feed((i + 9) * 16, d, 0)?.step, `movement ${i + 10}`));
+});
+test("a second swipe still counts while the first is coasting", () => {
+  recorded.forEach((a, i) => recorded.forEach((b, j) => {
+    for (const gap of [60, 120, 250, 700]) {
+      const end = a.at(-1)[0];
+      assert.equal(run([...a, ...b.map(([t, x, y]) => [t - b[0][0] + end + gap, x, y])]).length, 2, `swipes ${i + 1} and ${j + 1}, ${gap} ms apart`);
+    }
+  }));
+});
